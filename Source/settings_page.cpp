@@ -40,7 +40,9 @@ const std::vector<KindInfo>& kind_infos() {
         { "constant", "Constants", "true, nullptr, macros, LIMIT" },
         { "string", "Strings", "\"text\" and 'c'" },
         { "escape", "Escapes", "\\n and \\t inside strings" },
+        { "interpolation", "Interpolation", "the ${ and } around code inside `text` and JavaScript template strings" },
         { "number", "Numbers", "42, 3.14, 0xff" },
+        { "number-suffix", "Number suffixes", "the u, ll, f or sv after a number" },
         { "comment", "Comments", "// and /* */" },
         { "preprocessor", "Preprocessor", "#include, #define" },
         { "operator", "Operators", "+ - < > = ::" },
@@ -246,6 +248,9 @@ const std::vector<SettingDoc>& setting_docs() {
         { "editor", "backspace-to-tab-stop", "Backspace to tab stop", "At a tab stop with a whole level of spaces before it, Backspace deletes the level at once, like deleting a tab. Between tab stops it deletes one space at a time. Turn it off to always delete one space." },
         { "editor", "close-blocks", "Close blocks on Enter", "Pressing Enter after an opening { adds the closing line for you, based on the language: } end function name in Walnut, }; after a C++ class, and </tag> in Grove markup. Turn it off to only indent." },
         { "editor", "line-numbers", "Line numbers", "Show line numbers beside the code." },
+        { "editor", "sticky-scroll", "Sticky scroll", "While scrolling, keep the first line of each block you're inside (a namespace, class, function...) pinned at the top of the editor. Click a pinned line to jump to it." },
+        { "editor", "sticky-lines", "Sticky lines", "The most lines sticky scroll pins at once. It never takes more than a third of the editor." },
+        { "editor", "sticky-kinds", "Sticky blocks", "Which kinds of blocks sticky scroll pins: namespaces (and modules and extern blocks), classes (and structs, unions, interfaces), enums, functions (and methods and lambdas), control (if, for, while, switch, try...), tags (Grove and HTML elements) and other blocks (initializers, Bark rules, JSON objects). Blocks you leave out are skipped, so the ones inside them can still be pinned." },
         { "editor", "hover-width", "Hover width", "Widest the popup gets when you rest the mouse on code, in pixels. Function signatures that don't fit put a few parameters on each line." },
         { "editor", "hover-height", "Hover height", "Tallest the hover popup gets, in pixels. Longer ones scroll with the mouse wheel." },
         { "editor", "autocomplete", "Suggestions", "Show a list of names that fit while you type. Tab puts the highlighted one in, Escape closes the list until you start another word, and Ctrl+Space opens it any time." },
@@ -1614,6 +1619,12 @@ void SettingsPage::build_editor(grove::Node& body) {
     bool_control(*row, "editor", "close-blocks");
     row = setting_row(body, "editor", "line-numbers");
     bool_control(*row, "editor", "line-numbers");
+    row = setting_row(body, "editor", "sticky-scroll");
+    bool_control(*row, "editor", "sticky-scroll");
+    row = setting_row(body, "editor", "sticky-lines");
+    integer_control(*row, "editor", "sticky-lines", 1, 20);
+    row = setting_row(body, "editor", "sticky-kinds");
+    multi_control(*row, "editor", "sticky-kinds", { "namespace", "class", "enum", "function", "control", "tag", "other" });
     row = setting_row(body, "editor", "hover-width");
     integer_control(*row, "editor", "hover-width", 300, 4000);
     row = setting_row(body, "editor", "hover-height");

@@ -6,6 +6,9 @@ editor {
     backspace-to-tab-stop: true;
     close-blocks: true;
     line-numbers: true;
+    sticky-scroll: true;
+    sticky-lines: 5;
+    sticky-kinds: "all";
     word-wrap: false;
     hover-width: 900;
     hover-height: 560;

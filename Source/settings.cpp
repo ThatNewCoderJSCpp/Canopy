@@ -448,8 +448,8 @@ std::string settings_file_for_section(const std::string& section) {
 
 const std::vector<std::string>& highlight_kinds() {
     static const std::vector<std::string> kinds = {
-        "keyword", "type", "function", "namespace", "variable", "constant", "string", "escape",
-        "number", "comment", "preprocessor", "operator", "tag", "attribute", "property", "plain",
+        "keyword", "type", "function", "namespace", "variable", "constant", "string", "escape", "interpolation",
+        "number", "number-suffix", "comment", "preprocessor", "operator", "tag", "attribute", "property", "plain",
         "control-keyword", "builtin-type", "declaration", "self", "this", "cast", "builtin-operator", "overloaded-operator",
         "enum-member", "template-scope", "variable-template", "unresolved", "inactive", "error-underline", "warning-underline",
         "error-line", "background", "foreground",

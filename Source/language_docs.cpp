@@ -85,6 +85,7 @@ const std::vector<DocEntry>& grove_attribute_table() {
         { "line-numbers", "input_code", "`false` hides them" },
         { "sticky-scroll", "input_code", "`false` stops the first line of each enclosing block from staying at the top while scrolling" },
         { "sticky-lines", "input_code", "how many block lines sticky scroll keeps at the top at most (5)" },
+        { "sticky-kinds", "input_code", "which blocks sticky scroll pins: any of `namespace`, `class`, `enum`, `function`, `control`, `tag`, `other`, or `all` (the default)" },
         { "link-words", "input_code", "`true` treats every word as a possible link, for an app that works out where it goes when it's clicked" },
         { "links", "input_code", "spans that Ctrl+click goes somewhere from (built like `semantic`); they're underlined while Ctrl is held over them" },
         { "mark", "input_code", "token kinds like `\"keyword string\"`: draws a box behind every token of those kinds, to show what a color changes" },

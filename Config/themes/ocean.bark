@@ -13,6 +13,7 @@ highlight {
     constant: #f78c6c;
     string: #addb67;
     escape: #ff9cac;
+    interpolation: #ffcb6b bold;
     number: #f78c6c;
     number-suffix: #ff5f1f;
     comment: #5f7e97 italic;

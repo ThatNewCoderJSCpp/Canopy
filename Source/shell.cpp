@@ -3429,6 +3429,9 @@ private:
         editor.set_attribute("complete-icons", m_ws.settings.flag("editor", "suggestion-icons", true) ? "true" : "false");
         editor.set_attribute("complete-kinds", m_ws.settings.flag("editor", "suggestion-kinds", true) ? "true" : "false");
         editor.set_attribute("line-numbers", m_ws.settings.flag("editor", "line-numbers", true) ? "true" : "false");
+        editor.set_attribute("sticky-scroll", m_ws.settings.flag("editor", "sticky-scroll", true) ? "true" : "false");
+        editor.set_attribute("sticky-lines", m_ws.settings.get_or("editor", "sticky-lines", "5"));
+        editor.set_attribute("sticky-kinds", m_ws.settings.get_or("editor", "sticky-kinds", "all"));
         grove::set_inline_style(m_doc, editor, "font-size", editor_font_size(m_ws.settings, m_zoom));
         const std::string family = m_ws.settings.get_or("editor", "font-family", "monospace");
         grove::set_inline_style(m_doc, editor, "font-family", family.empty() ? "" : "\"" + family + "\"");
