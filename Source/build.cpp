@@ -186,6 +186,21 @@ std::vector<std::string> walnut_safety_flags(const Settings& settings) {
     return out;
 }
 
+std::vector<std::string> walnut_bake_flags(const Settings& settings) {
+    std::string v = settings.get_or("language.walnut", "bake-constants", "");
+    std::transform(v.begin(), v.end(), v.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    v.erase(std::remove_if(v.begin(), v.end(), [](char c) { return c == ' ' || c == ',' || c == '_' || c == '\''; }), v.end());
+    if (v.empty() || v == "off" || v == "no" || v == "false") return {};
+    std::size_t digits_end = v.find_first_not_of("0123456789");
+    if (digits_end == std::string::npos) digits_end = v.size();
+    const std::string number = v.substr(0, digits_end);
+    const std::string unit = v.substr(digits_end);
+    if (number.empty() || number.size() > 9 || number.find_first_not_of('0') == std::string::npos) return {};
+    if (unit.empty() || unit == "b" || unit == "bit" || unit == "bits") return { "--bake-constants", number };
+    if (unit == "d" || unit == "digit" || unit == "digits") return { "--bake-constants-digits", number };
+    return {};
+}
+
 BuildPlan plan_walnut_profile(const BuildRequest& request, const Settings& settings, const Toolchain& toolchain, const std::string& json_path) {
     BuildPlan plan;
     plan.language = language_for_path(request.file);
@@ -207,6 +222,7 @@ BuildPlan plan_walnut_profile(const BuildRequest& request, const Settings& setti
     append(plan.command, split_flags(settings.get_or("language.walnut", "release-flags", "")));
     append(plan.command, split_flags(settings.get_or("language.walnut", "flags", "")));
     append(plan.command, walnut_safety_flags(settings));
+    append(plan.command, walnut_bake_flags(settings));
     if (settings.flag("language.walnut", "profile-memory", false)) plan.command.push_back("--memory");
     if (settings.flag("language.walnut", "profile-complexity", false)) plan.command.push_back("--complexity");
     plan.command.push_back("--json");
@@ -316,6 +332,7 @@ BuildPlan plan_build(const BuildRequest& request, const Settings& settings, cons
         append(plan.command, mode_flags);
         append(plan.command, flags);
         append(plan.command, walnut_safety_flags(settings));
+        append(plan.command, walnut_bake_flags(settings));
         break;
     }
     case BuildKind::Grove: {

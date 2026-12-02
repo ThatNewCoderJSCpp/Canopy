@@ -43,6 +43,7 @@ language.walnut {
     leak-check: "off";
     loop-limit: "";
     depth-limit: "";
+    bake-constants: "";
     gc: false;
     ownership: false;
     unused-warnings: false;

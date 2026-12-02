@@ -1716,6 +1716,16 @@ void test_walnut_safety_settings() {
     canopy::Settings bad = canopy::Settings::defaults();
     bad.load_text("language.walnut {\n    loop-limit: \"lots\";\n    depth-limit: \"0\";\n}\n", "user.bark", canopy::SettingSource::User, d);
     check(canopy::walnut_safety_flags(bad).empty(), "limits that aren't whole numbers above 0 are left off");
+    check(canopy::walnut_bake_flags(canopy::Settings::defaults()).empty(), "baking constants is off by default");
+    canopy::Settings bits = canopy::Settings::defaults();
+    bits.load_text("language.walnut {\n    bake-constants: \"4_096\";\n}\n", "user.bark", canopy::SettingSource::User, d);
+    check(d.empty() && canopy::walnut_bake_flags(bits) == std::vector<std::string>{ "--bake-constants", "4096" }, "a bare number bakes constants to that many bits");
+    canopy::Settings digits = canopy::Settings::defaults();
+    digits.load_text("language.walnut {\n    bake-constants: \"1200 Digits\";\n}\n", "user.bark", canopy::SettingSource::User, d);
+    check(d.empty() && canopy::walnut_bake_flags(digits) == std::vector<std::string>{ "--bake-constants-digits", "1200" }, "a number of digits becomes --bake-constants-digits");
+    canopy::Settings unbaked = canopy::Settings::defaults();
+    unbaked.load_text("language.walnut {\n    bake-constants: \"lots of pi\";\n}\n", "user.bark", canopy::SettingSource::User, d);
+    check(canopy::walnut_bake_flags(unbaked).empty(), "a bake precision that isn't a number of bits or digits is left off");
 }
 
 void test_more_language_builds() {

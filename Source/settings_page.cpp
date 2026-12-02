@@ -335,6 +335,7 @@ const std::vector<SettingDoc>& setting_docs() {
         { "language.walnut", "leak-check", "Leak check", "When the program ends, list the memory from new that was never deleted. error also makes the program exit with code 3." },
         { "language.walnut", "loop-limit", "Loop limit", "Stop the program with the .wal line when one run of a loop goes round more than this many times, since it's probably stuck. Leave it empty for no limit; 100000000 is a good start." },
         { "language.walnut", "depth-limit", "Call depth limit", "Stop the program with the .wal line when calls are nested deeper than this, before the stack runs out (usually recursion that never reaches its base case). Leave it empty for no limit; 10000 is a good start." },
+        { "language.walnut", "bake-constants", "Bake constants", "Work out the std::constants BigFloat values (pi, e, ln2, catalan and the rest) while compiling and put them in the program, so it doesn't compute them while running. Give the precision as bits, like 4096, or digits, like 1200 digits. Leave it empty to compute them while running, which keeps the program smaller. The digits are kept in Walnut's build cache, so only the first build at a precision is slower." },
         { "language.walnut", "gc", "Garbage collector", "Free objects made with new automatically once nothing points to them. delete still works. Slower, and memory hidden in C or C++ code doesn't count as a pointer." },
         { "language.walnut", "ownership", "Ownership checks", "While compiling, report use after move or delete, deleting twice, pointers and references to variables that no longer exist, and memory from new that's never deleted. Also shows them in Problems as you type." },
         { "language.walnut", "profile-memory", "Profile memory", "When profiling, also count every allocation: which lines allocate the most, the most in use at once, and what's still held at the end. Every allocation gets slower while it's on." },
@@ -1860,6 +1861,8 @@ void SettingsPage::compiler_section(grove::Node& body, const std::string& id) {
         text_control(*row, "language.walnut", "loop-limit", "140px");
         row = setting_row(body, "language.walnut", "depth-limit");
         text_control(*row, "language.walnut", "depth-limit", "140px");
+        row = setting_row(body, "language.walnut", "bake-constants");
+        text_control(*row, "language.walnut", "bake-constants", "140px");
         row = setting_row(body, "language.walnut", "gc");
         bool_control(*row, "language.walnut", "gc");
         row = setting_row(body, "language.walnut", "ownership");
