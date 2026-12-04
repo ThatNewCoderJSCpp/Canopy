@@ -48,6 +48,17 @@ BuildMode build_mode(const Settings& settings, const std::optional<BuildMode>& r
 std::string default_output_path(const BuildRequest& request, const Settings& settings);
 std::vector<std::string> walnut_safety_flags(const Settings& settings);
 std::vector<std::string> walnut_bake_flags(const Settings& settings);
+
+struct WalnutBake {
+    bool        on = false;
+    std::size_t amount = 1000;
+    bool        digits = true;
+};
+
+WalnutBake walnut_bake_setting(const Settings& settings);
+std::size_t walnut_bake_bits(const WalnutBake& bake);
+std::size_t walnut_baked_constant_count();
+std::size_t walnut_baked_bytes_per_constant(std::size_t bits);
 BuildPlan plan_walnut_profile(const BuildRequest& request, const Settings& settings, const Toolchain& toolchain, const std::string& json_path);
 BuildPlan plan_walnut_complexity(const BuildRequest& request, const Settings& settings, const Toolchain& toolchain);
 BuildPlan plan_walnut_complexity(const BuildRequest& request, const Settings& settings, const Toolchain& toolchain, bool measure);

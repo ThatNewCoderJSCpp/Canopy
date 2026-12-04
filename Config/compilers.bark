@@ -44,6 +44,9 @@ language.walnut {
     loop-limit: "";
     depth-limit: "";
     bake-constants: "";
+    bake: false;
+    bake-amount: 1000;
+    bake-digits: true;
     gc: false;
     ownership: false;
     unused-warnings: false;

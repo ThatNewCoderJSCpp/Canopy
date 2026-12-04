@@ -636,6 +636,12 @@ terminal.terminal-view {
     font-size: 12px;
 }
 
+.setting-cost {
+    color: $warn;
+    font-size: 11px;
+    margin: 3px 0 0 0;
+}
+
 .setting-where {
     gap: 10px;
 }
@@ -696,6 +702,40 @@ terminal.terminal-view {
 
 .setting-choices {
     gap: 12px;
+}
+
+.setting-choice-list {
+    gap: 8px;
+    width: 360px;
+}
+
+.setting-choice {
+    gap: 2px;
+}
+
+.setting-choice-note {
+    color: $warn;
+    font-size: 11px;
+    margin: 0 0 0 22px;
+}
+
+.setting-bake {
+    gap: 16px;
+}
+
+.setting-bake-inputs {
+    gap: 6px;
+}
+
+.setting-bake-size {
+    color: $muted;
+    font-size: 11px;
+    border-left: 1px solid $line;
+    padding: 0 0 0 10px;
+}
+
+.setting-bake-off {
+    opacity: 0.5;
 }
 
 .theme-row {

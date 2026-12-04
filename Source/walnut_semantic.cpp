@@ -220,7 +220,7 @@ const std::set<std::string>& walnut_words() {
         "constructor", "destructor", "namespace", "function", "inherits", "operator", "requires", "template", "typename", "concept", "extends",
         "include", "inherit", "typedef", "define", "export", "import", "module", "struct", "class", "union", "using", "enum", "def", "let",
         "thread_local", "threadlocal", "no_discard", "threadsafe", "automatic", "consteval", "constexpr", "constinit", "nodiscard", "protected",
-        "abstract", "constant", "explicit", "implicit", "noexcept", "override", "volatile", "hoisted", "mutable", "private", "virtual", "extern",
+        "abstract", "constant", "explicit", "implicit", "noexcept", "override", "volatile", "hoisted", "mutable", "final", "private", "virtual", "extern",
         "friend", "global", "hidden", "inline", "public", "static", "async", "const", "hoist", "local", "lazy", "memo", "memoize",
         "character", "iterable", "unsigned", "variable", "boolean", "decimal", "dynamic", "floater", "integer", "special", "variant", "double",
         "string", "array", "float", "short", "auto", "bool", "char", "long", "text", "void", "any", "arr", "dec", "int", "str", "txt", "var",

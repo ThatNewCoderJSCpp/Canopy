@@ -1703,6 +1703,12 @@ void test_walnut_safety_settings() {
     canopy::Settings some = canopy::Settings::defaults();
     some.load_text("language.walnut {\n    checks: \"null dangling\";\n}\n", "user.bark", canopy::SettingSource::User, d);
     check(canopy::walnut_safety_flags(some) == std::vector<std::string>{ "--check-null", "--check-dangling" }, "several runtime checks can be picked together");
+    canopy::Settings par = canopy::Settings::defaults();
+    par.load_text("language.walnut {\n    checks: \"parallel\";\n}\n", "user.bark", canopy::SettingSource::User, d);
+    check(canopy::walnut_safety_flags(par) == std::vector<std::string>{ "--check-parallel" }, "the parallel runtime check picks --check-parallel");
+    canopy::Settings four = canopy::Settings::defaults();
+    four.load_text("language.walnut {\n    checks: \"bounds null dangling overflow\";\n}\n", "user.bark", canopy::SettingSource::User, d);
+    check(canopy::walnut_safety_flags(four) == std::vector<std::string>{ "--check-bounds", "--check-null", "--check-dangling", "--check-overflow" }, "four runtime checks without parallel stay separate flags");
     const std::vector<std::string> live = canopy::walnut_highlight_command("walnut", "a.wal", "-O2 --ownership");
     check(std::find(live.begin(), live.end(), "--ownership") != live.end(), "ownership checks reach live problems");
     canopy::Settings unused = canopy::Settings::defaults();
@@ -1726,6 +1732,27 @@ void test_walnut_safety_settings() {
     canopy::Settings unbaked = canopy::Settings::defaults();
     unbaked.load_text("language.walnut {\n    bake-constants: \"lots of pi\";\n}\n", "user.bark", canopy::SettingSource::User, d);
     check(canopy::walnut_bake_flags(unbaked).empty(), "a bake precision that isn't a number of bits or digits is left off");
+    canopy::Settings on = canopy::Settings::defaults();
+    on.load_text("language.walnut {\n    bake: true;\n}\n", "user.bark", canopy::SettingSource::User, d);
+    check(d.empty() && canopy::walnut_bake_flags(on) == std::vector<std::string>{ "--bake-constants-digits", "1000" }, "turning bake on uses 1000 digits until a number is given");
+    canopy::Settings in_bits = canopy::Settings::defaults();
+    in_bits.load_text("language.walnut {\n    bake: true;\n    bake-amount: 8192;\n    bake-digits: false;\n}\n", "user.bark", canopy::SettingSource::User, d);
+    check(d.empty() && canopy::walnut_bake_flags(in_bits) == std::vector<std::string>{ "--bake-constants", "8192" }, "with digits unticked the amount is in bits");
+    canopy::Settings off = canopy::Settings::defaults();
+    off.load_text("language.walnut {\n    bake: false;\n    bake-constants: \"4096\";\n}\n", "user.bark", canopy::SettingSource::User, d);
+    check(d.empty() && canopy::walnut_bake_flags(off).empty(), "turning bake off wins over an old bake-constants value");
+    const canopy::WalnutBake old = canopy::walnut_bake_setting(digits);
+    check(old.on && old.digits && old.amount == 1200, "an old bake-constants value shows as on, in digits, with its amount");
+    check(canopy::walnut_bake_bits(canopy::WalnutBake{ true, 1000, true }) == 3329, "1000 digits is 3329 bits, as Walnut works it out");
+    check(canopy::walnut_baked_bytes_per_constant(4096) == 560 && canopy::walnut_baked_constant_count() == 36, "4096 bits adds 560 bytes to each of the 36 constants");
+    check(canopy::bake_size_text(4096).find("20,160 bytes") != std::string::npos, "the bake size panel totals every constant");
+    check(!canopy::setting_cost("language.walnut", "gc").empty() && !canopy::setting_choice_note("language.walnut", "checks", "null").empty(), "every Walnut compiler setting and check has a cost line");
+    for (const char* key : { "checks", "leak-check", "loop-limit", "depth-limit", "bake", "gc", "ownership", "unused-warnings", "profile-memory", "profile-complexity" }) {
+        check(!canopy::setting_cost("language.walnut", key).empty(), std::string("the Walnut setting ") + key + " has a cost line");
+    }
+    for (const char* choice : { "bounds", "null", "dangling", "overflow", "parallel" }) {
+        check(!canopy::setting_choice_note("language.walnut", "checks", choice).empty(), std::string("the ") + choice + " check has its own line");
+    }
 }
 
 void test_more_language_builds() {

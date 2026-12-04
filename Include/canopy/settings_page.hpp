@@ -34,6 +34,9 @@ struct SettingDoc {
 
 const std::vector<SettingDoc>& setting_docs();
 std::optional<SettingDoc> find_setting_doc(const std::string& section, const std::string& key);
+std::string setting_cost(const std::string& section, const std::string& key);
+std::string setting_choice_note(const std::string& section, const std::string& key, const std::string& choice);
+std::string bake_size_text(std::size_t bits);
 
 HighlightLook parse_highlight_look(const std::string& value);
 std::string highlight_look_text(const HighlightLook& look);
@@ -100,6 +103,7 @@ private:
     double page_zoom() const;
     void choice_control(grove::Node& row, const std::string& section, const std::string& key, const std::vector<std::string>& choices);
     void multi_control(grove::Node& row, const std::string& section, const std::string& key, const std::vector<std::string>& choices);
+    void bake_control(grove::Node& row);
     void tool_row(grove::Node& body, const std::string& key, const std::string& label);
     void viewer_tool_row(grove::Node& body, const std::string& key, const std::string& label, const std::string& kinds);
     void theme_cards(grove::Node& body);

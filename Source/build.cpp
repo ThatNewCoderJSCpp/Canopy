@@ -165,10 +165,10 @@ std::vector<std::string> walnut_safety_flags(const Settings& settings) {
     std::vector<std::string> picked;
     for (std::string word : split_flags(settings.get_or("language.walnut", "checks", "off"))) {
         word.erase(std::remove(word.begin(), word.end(), ','), word.end());
-        if (word == "all") picked = { "bounds", "null", "dangling", "overflow" };
-        else if ((word == "bounds" || word == "null" || word == "dangling" || word == "overflow") && std::find(picked.begin(), picked.end(), word) == picked.end()) picked.push_back(word);
+        if (word == "all") picked = { "bounds", "null", "dangling", "overflow", "parallel" };
+        else if ((word == "bounds" || word == "null" || word == "dangling" || word == "overflow" || word == "parallel") && std::find(picked.begin(), picked.end(), word) == picked.end()) picked.push_back(word);
     }
-    if (picked.size() == 4) out.push_back("--checks");
+    if (picked.size() == 5) out.push_back("--checks");
     else for (const std::string& word : picked) out.push_back("--check-" + word);
     const std::string leaks = settings.get_or("language.walnut", "leak-check", "off");
     if (leaks == "warn" || leaks == "error") out.push_back("--leak-check=" + leaks);
@@ -186,19 +186,64 @@ std::vector<std::string> walnut_safety_flags(const Settings& settings) {
     return out;
 }
 
-std::vector<std::string> walnut_bake_flags(const Settings& settings) {
+namespace {
+
+std::optional<WalnutBake> parse_old_bake(const Settings& settings) {
     std::string v = settings.get_or("language.walnut", "bake-constants", "");
     std::transform(v.begin(), v.end(), v.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     v.erase(std::remove_if(v.begin(), v.end(), [](char c) { return c == ' ' || c == ',' || c == '_' || c == '\''; }), v.end());
-    if (v.empty() || v == "off" || v == "no" || v == "false") return {};
+    if (v.empty() || v == "off" || v == "no" || v == "false") return std::nullopt;
     std::size_t digits_end = v.find_first_not_of("0123456789");
     if (digits_end == std::string::npos) digits_end = v.size();
     const std::string number = v.substr(0, digits_end);
     const std::string unit = v.substr(digits_end);
-    if (number.empty() || number.size() > 9 || number.find_first_not_of('0') == std::string::npos) return {};
-    if (unit.empty() || unit == "b" || unit == "bit" || unit == "bits") return { "--bake-constants", number };
-    if (unit == "d" || unit == "digit" || unit == "digits") return { "--bake-constants-digits", number };
-    return {};
+    if (number.empty() || number.size() > 9 || number.find_first_not_of('0') == std::string::npos) return std::nullopt;
+    WalnutBake out;
+    out.on = true;
+    out.amount = static_cast<std::size_t>(std::strtoull(number.c_str(), nullptr, 10));
+    if (unit.empty() || unit == "b" || unit == "bit" || unit == "bits") out.digits = false;
+    else if (unit == "d" || unit == "digit" || unit == "digits") out.digits = true;
+    else return std::nullopt;
+    return out;
+}
+
+} // namespace
+
+WalnutBake walnut_bake_setting(const Settings& settings) {
+    const Setting* toggle = settings.find("language.walnut", "bake");
+    const bool chosen = toggle && toggle->source != SettingSource::Default;
+    if (!chosen) {
+        if (const std::optional<WalnutBake> old = parse_old_bake(settings)) return *old;
+    }
+    WalnutBake out;
+    out.on = settings.flag("language.walnut", "bake", false);
+    const double amount = settings.number("language.walnut", "bake-amount").value_or(1000);
+    out.amount = amount >= 1 && amount <= 999999999 ? static_cast<std::size_t>(amount) : 0;
+    out.digits = settings.flag("language.walnut", "bake-digits", true);
+    if (out.amount == 0) out.on = false;
+    return out;
+}
+
+std::size_t walnut_bake_bits(const WalnutBake& bake) {
+    if (!bake.on || bake.amount == 0) return 0;
+    if (!bake.digits) return bake.amount;
+    return static_cast<std::size_t>(static_cast<double>(bake.amount) * 3.3219280948873623) + 8;
+}
+
+std::size_t walnut_baked_constant_count() {
+    return 36;
+}
+
+std::size_t walnut_baked_bytes_per_constant(std::size_t bits) {
+    if (bits == 0) return 0;
+    const std::size_t limbs = (bits + 64 + 63) / 64;
+    return limbs * 8 + 40;
+}
+
+std::vector<std::string> walnut_bake_flags(const Settings& settings) {
+    const WalnutBake bake = walnut_bake_setting(settings);
+    if (!bake.on || bake.amount == 0) return {};
+    return { bake.digits ? "--bake-constants-digits" : "--bake-constants", std::to_string(bake.amount) };
 }
 
 BuildPlan plan_walnut_profile(const BuildRequest& request, const Settings& settings, const Toolchain& toolchain, const std::string& json_path) {

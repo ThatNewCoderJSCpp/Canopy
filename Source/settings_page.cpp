@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
 #include <sstream>
 
 namespace fs = std::filesystem;
@@ -331,11 +332,14 @@ const std::vector<SettingDoc>& setting_docs() {
         { "toolchain", "yasm", "YASM", "A NASM-compatible assembler, used when NASM isn't installed." },
         { "toolchain", "fasm", "FASM", "The flat assembler, for FASM-syntax files." },
         { "toolchain", "masm", "MASM", "Microsoft's assembler (ml64 or ml), for MASM-syntax files on Windows. It comes with Visual Studio's C++ tools." },
-        { "language.walnut", "checks", "Runtime checks", "Stop the program with the .wal line on an index outside memory from new[], a null or deleted pointer, a pointer to a local of a function that already returned, or integer overflow. Pick any of them; each one makes the program slower, so they're all off until you do." },
+        { "language.walnut", "checks", "Runtime checks", "Stop the program with the .wal line on an index outside memory from new[] or past the end of a Vector, DynamicArray or SmallVector (their [] is unchecked otherwise; at() always checks), a null or deleted pointer, a pointer to a local of a function that already returned, integer overflow, or v[i] while a parallel method is changing v. Pick any of them; each one makes the program slower, so they're all off until you do." },
         { "language.walnut", "leak-check", "Leak check", "When the program ends, list the memory from new that was never deleted. error also makes the program exit with code 3." },
         { "language.walnut", "loop-limit", "Loop limit", "Stop the program with the .wal line when one run of a loop goes round more than this many times, since it's probably stuck. Leave it empty for no limit; 100000000 is a good start." },
         { "language.walnut", "depth-limit", "Call depth limit", "Stop the program with the .wal line when calls are nested deeper than this, before the stack runs out (usually recursion that never reaches its base case). Leave it empty for no limit; 10000 is a good start." },
         { "language.walnut", "bake-constants", "Bake constants", "Work out the std::constants BigFloat values (pi, e, ln2, catalan and the rest) while compiling and put them in the program, so it doesn't compute them while running. Give the precision as bits, like 4096, or digits, like 1200 digits. Leave it empty to compute them while running, which keeps the program smaller. The digits are kept in Walnut's build cache, so only the first build at a precision is slower." },
+        { "language.walnut", "bake", "Bake constants", "Work out the std::constants BigFloat values (pi, e, ln2, catalan and the rest) while compiling and put them in the program, so neither they nor sin, exp, log and the other math functions that use them inside compute them while running. Turn it on, then give the precision in digits, or untick digits to give it in bits. A program that asks for more precision than was baked works them out as usual. The digits are kept in Walnut's build cache, so only the first build at a precision is slower." },
+        { "language.walnut", "bake-amount", "Bake precision", "How precisely Bake constants works them out: a number of digits, or of bits when Bake in digits is off." },
+        { "language.walnut", "bake-digits", "Bake in digits", "Read the bake precision as decimal digits. Off reads it as bits; a digit is about 3.32 bits." },
         { "language.walnut", "gc", "Garbage collector", "Free objects made with new automatically once nothing points to them. delete still works. Slower, and memory hidden in C or C++ code doesn't count as a pointer." },
         { "language.walnut", "ownership", "Ownership checks", "While compiling, report use after move or delete, deleting twice, pointers and references to variables that no longer exist, and memory from new that's never deleted. Also shows them in Problems as you type." },
         { "language.walnut", "profile-memory", "Profile memory", "When profiling, also count every allocation: which lines allocate the most, the most in use at once, and what's still held at the end. Every allocation gets slower while it's on." },
@@ -362,6 +366,76 @@ const std::vector<SettingDoc>& setting_docs() {
         { "editor", "word-wrap", "Word wrap", "Saved for wrapping long lines to the editor's width; Canopy doesn't wrap lines yet, so it has no effect." }
     };
     return docs;
+}
+
+namespace {
+
+struct SettingCost {
+    const char* section;
+    const char* key;
+    const char* choice;
+    const char* text;
+};
+
+const std::vector<SettingCost>& setting_costs() {
+    static const std::vector<SettingCost> costs = {
+        { "language.walnut", "checks", "", "Costs, measured at -O2: every check but bounds also records the current .wal line on each statement, about +1 to 2 ns per statement and about 5% more program size (+20 to 60 KB on a 1 MB program)." },
+        { "language.walnut", "checks", "bounds", "Index past the end of new[] memory or a Vector, DynamicArray or SmallVector. Every new is recorded: about +90 ns per new/delete and +112 bytes per live allocation. An index itself costs about +1 ns." },
+        { "language.walnut", "checks", "null", "Null or deleted pointer. Every new is recorded and deleted memory is held back so reuse is caught: about +340 ns per new/delete, +112 bytes per live allocation, up to 64 MB of freed memory and about 17 MB of freed records kept, and +1 to 2 ns per pointer use." },
+        { "language.walnut", "checks", "dangling", "Pointer to a local of a function that already returned. About +6 ns per new/delete and under 1 ns per pointer use; no extra memory." },
+        { "language.walnut", "checks", "overflow", "Integer +, -, * and the like going past the type's range. About +1.3 ns per integer operation; no extra memory." },
+        { "language.walnut", "checks", "parallel", "v[i] while a parallel method is changing v. About +1 ns per statement and per container loop step; no extra memory." },
+        { "language.walnut", "leak-check", "", "Records every new so it can list what's left at exit: about +90 ns per new/delete and +112 bytes per live allocation. Nothing extra per index or pointer use." },
+        { "language.walnut", "loop-limit", "", "Counts each loop's turns: about +2 to 3 ns per loop iteration, plus line recording (+1 to 2 ns per statement). No extra memory." },
+        { "language.walnut", "depth-limit", "", "Counts call depth: about +3 ns per function call, plus line recording (+1 to 2 ns per statement). 8 bytes per thread." },
+        { "language.walnut", "bake", "", "The program grows by 8 bytes for every 64 bits of precision (plus 64 bits and a 40 byte entry) for each of the 36 constants. The first build at a new precision works them out: about 0.03 s at 4096 bits, 0.6 s at 16384 bits and 3 s at 32768 bits. Later builds read them from the cache." },
+        { "language.walnut", "gc", "", "Every new is adopted by the collector: about +25 ns per new and +62 bytes per live object, plus pauses while it scans that grow with the number of live objects." },
+        { "language.walnut", "ownership", "", "Only while compiling: the built program is exactly the same. Checking takes a few ms longer on a 500 line file." },
+        { "language.walnut", "unused-warnings", "", "Only while compiling: the built program is exactly the same. Checking takes about 1 ms longer on a 500 line file." },
+        { "language.walnut", "profile-memory", "", "Only when profiling: about +45 ns per new/delete on top of the profiler's own cost, plus a record per live allocation until it's freed." },
+        { "language.walnut", "profile-complexity", "", "Only when profiling: about +35 ns per function call on top of the profiler's own cost, plus a sample per call kept until the program ends." },
+    };
+    return costs;
+}
+
+std::string grouped_number(std::uint64_t value) {
+    const std::string digits = std::to_string(value);
+    std::string out;
+    for (std::size_t i = 0; i < digits.size(); ++i) {
+        if (i > 0 && (digits.size() - i) % 3 == 0) out += ',';
+        out += digits[i];
+    }
+    return out;
+}
+
+std::string byte_size(std::uint64_t bytes) {
+    char buffer[64];
+    if (bytes >= 1024ull * 1024ull) std::snprintf(buffer, sizeof buffer, " (%.1f MB)", static_cast<double>(bytes) / (1024.0 * 1024.0));
+    else if (bytes >= 1024ull) std::snprintf(buffer, sizeof buffer, " (%.1f KB)", static_cast<double>(bytes) / 1024.0);
+    else buffer[0] = '\0';
+    return grouped_number(bytes) + " bytes" + buffer;
+}
+
+} // namespace
+
+std::string setting_cost(const std::string& section, const std::string& key) {
+    for (const SettingCost& c : setting_costs()) {
+        if (section == c.section && key == c.key && c.choice[0] == '\0') return c.text;
+    }
+    return {};
+}
+
+std::string setting_choice_note(const std::string& section, const std::string& key, const std::string& choice) {
+    for (const SettingCost& c : setting_costs()) {
+        if (section == c.section && key == c.key && choice == c.choice) return c.text;
+    }
+    return {};
+}
+
+std::string bake_size_text(std::size_t bits) {
+    const std::size_t per = walnut_baked_bytes_per_constant(bits);
+    const std::size_t count = walnut_baked_constant_count();
+    return grouped_number(bits) + " bits\n" + byte_size(per) + " per constant\n" + std::to_string(count) + " constants\n" + byte_size(static_cast<std::uint64_t>(per) * count) + " in all";
 }
 
 std::optional<SettingDoc> find_setting_doc(const std::string& section, const std::string& key) {
@@ -1525,6 +1599,8 @@ grove::Node* SettingsPage::setting_row(grove::Node& parent, const std::string& s
     grove::Node* text = add(*row, "column", "", "setting-text");
     add(*text, "div", label, "setting-name");
     if (!help.empty()) add(*text, "div", help, "setting-help");
+    const std::string cost = setting_cost(section, key);
+    if (!cost.empty()) add(*text, "div", cost, "setting-cost");
     const Setting* s = m_ws.settings.find(section, key);
     if (s && s->source != SettingSource::Default) {
         grove::Node* where = add(*text, "row", "", "setting-where");
@@ -1589,10 +1665,12 @@ void SettingsPage::choice_control(grove::Node& row, const std::string& section, 
 }
 
 void SettingsPage::multi_control(grove::Node& row, const std::string& section, const std::string& key, const std::vector<std::string>& choices) {
-    grove::Node* group = add(row, "row", "", "setting-choices");
+    grove::Node* group = add(row, "column", "", "setting-choices setting-choice-list");
+    group->set_attribute("data-choice-group", section + "/" + key);
     const std::vector<std::string> picked = split_flags(m_ws.settings.get_or(section, key, ""));
     const bool all = std::find(picked.begin(), picked.end(), "all") != picked.end();
     for (const std::string& choice : choices) {
+        grove::Node* line = add(*group, "column", "", "setting-choice");
         grove::Node* box = m_doc.create_element("input_bool");
         box->set_attribute("style", "appearance: checkbox");
         if (all || std::find(picked.begin(), picked.end(), choice) != picked.end()) box->set_attribute("checked", "");
@@ -1600,8 +1678,46 @@ void SettingsPage::multi_control(grove::Node& row, const std::string& section, c
         box->set_attribute("data-key", key);
         box->set_attribute("data-choice", choice);
         box->set_inner_text(choice);
-        m_doc.append_child(*group, *box);
+        m_doc.append_child(*line, *box);
+        const std::string note = setting_choice_note(section, key, choice);
+        if (!note.empty()) add(*line, "div", note, "setting-choice-note");
     }
+}
+
+void SettingsPage::bake_control(grove::Node& row) {
+    const WalnutBake bake = walnut_bake_setting(m_ws.settings);
+    grove::Node* group = add(row, "row", "", "setting-bake");
+    grove::Node* inputs = add(*group, "column", "", "setting-bake-inputs");
+    grove::Node* toggle = m_doc.create_element("input_bool");
+    toggle->set_attribute("class", "setting-control");
+    toggle->set_attribute("style", "appearance: switch");
+    if (bake.on) toggle->set_attribute("checked", "");
+    toggle->set_attribute("data-section", "language.walnut");
+    toggle->set_attribute("data-key", "bake");
+    m_doc.append_child(*inputs, *toggle);
+    grove::Node* amount = m_doc.create_element("input_integer");
+    amount->set_attribute("class", "setting-control");
+    amount->set_attribute("style", "width: 110px");
+    amount->set_attribute("value", std::to_string(bake.amount == 0 ? 1000 : bake.amount));
+    amount->set_attribute("min", "1");
+    amount->set_attribute("max", "10000000");
+    amount->set_attribute("data-section", "language.walnut");
+    amount->set_attribute("data-key", "bake-amount");
+    if (!bake.on) amount->set_attribute("disabled", "");
+    m_doc.append_child(*inputs, *amount);
+    grove::Node* digits = m_doc.create_element("input_bool");
+    digits->set_attribute("style", "appearance: checkbox");
+    if (bake.digits) digits->set_attribute("checked", "");
+    digits->set_attribute("data-section", "language.walnut");
+    digits->set_attribute("data-key", "bake-digits");
+    digits->set_inner_text("digits");
+    if (!bake.on) digits->set_attribute("disabled", "");
+    m_doc.append_child(*inputs, *digits);
+    WalnutBake shown = bake;
+    shown.on = true;
+    if (shown.amount == 0) shown.amount = 1000;
+    grove::Node* size = add(*group, "div", bake_size_text(walnut_bake_bits(shown)), bake.on ? "setting-bake-size" : "setting-bake-size setting-bake-off");
+    size->set_attribute("style", "white-space: pre");
 }
 
 void SettingsPage::build_editor(grove::Node& body) {
@@ -1854,15 +1970,15 @@ void SettingsPage::compiler_section(grove::Node& body, const std::string& id) {
     } else if (id == "walnut") {
         flags("language.walnut", true);
         row = setting_row(body, "language.walnut", "checks");
-        multi_control(*row, "language.walnut", "checks", { "bounds", "null", "dangling", "overflow" });
+        multi_control(*row, "language.walnut", "checks", { "bounds", "null", "dangling", "overflow", "parallel" });
         row = setting_row(body, "language.walnut", "leak-check");
         choice_control(*row, "language.walnut", "leak-check", { "off", "warn", "error" });
         row = setting_row(body, "language.walnut", "loop-limit");
         text_control(*row, "language.walnut", "loop-limit", "140px");
         row = setting_row(body, "language.walnut", "depth-limit");
         text_control(*row, "language.walnut", "depth-limit", "140px");
-        row = setting_row(body, "language.walnut", "bake-constants");
-        text_control(*row, "language.walnut", "bake-constants", "140px");
+        row = setting_row(body, "language.walnut", "bake");
+        bake_control(*row);
         row = setting_row(body, "language.walnut", "gc");
         bool_control(*row, "language.walnut", "gc");
         row = setting_row(body, "language.walnut", "ownership");
@@ -2732,12 +2848,26 @@ void SettingsPage::on_change(grove::Event& e) {
         if (key == "font-size") value += "px";
         quoted = false;
     } else if (tag == "input_bool" && target->has_attribute("data-choice") && target->parent()) {
-        for (const auto& child : target->parent()->children()) {
-            if (!child->is_element() || !child->has_attribute("data-choice")) continue;
-            if (!grove::input_bool(*child).value_or(false)) continue;
-            if (!value.empty()) value += ' ';
-            value += child->attribute_or("data-choice", "");
+        const grove::Node* group = target->parent();
+        for (const grove::Node* n = target->parent(); n; n = n->parent()) {
+            if (n->is_element() && n->has_attribute("data-choice-group")) {
+                group = n;
+                break;
+            }
         }
+        std::function<void(const grove::Node&)> gather = [&](const grove::Node& n) {
+            for (const auto& child : n.children()) {
+                if (!child->is_element()) continue;
+                if (child->tag() == "input_bool" && child->has_attribute("data-choice")) {
+                    if (!grove::input_bool(*child).value_or(false)) continue;
+                    if (!value.empty()) value += ' ';
+                    value += child->attribute_or("data-choice", "");
+                } else {
+                    gather(*child);
+                }
+            }
+        };
+        gather(*group);
         if (value.empty()) value = "off";
         quoted = true;
     } else if (tag == "input_bool") {
