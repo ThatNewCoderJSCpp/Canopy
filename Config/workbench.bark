@@ -2,6 +2,7 @@ explorer {
     preview-tabs: true;
     confirm-delete: true;
     confirm-drag-and-drop: true;
+    outside-drop: ask;
     confirm-replace: true;
 }
 

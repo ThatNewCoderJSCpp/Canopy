@@ -520,6 +520,8 @@ public:
             m_doc.events().add_listener(body, "mouse_move", [this](grove::Event& e) { layout_mouse_move(e); });
             m_doc.events().add_listener(body, "mouse_up", [this](grove::Event& e) { layout_mouse_up(e); });
             m_doc.events().add_listener(body, "drop", [this](grove::Event& e) { files_dropped(e); });
+            m_doc.events().add_listener(body, "drag_over", [this](grove::Event& e) { outside_drag_over(e); });
+            m_doc.events().add_listener(body, "drag_leave", [this](grove::Event&) { outside_drag_end(); });
         }
         SettingsPage::Hooks hooks;
         hooks.changed = [this] { reload_settings(); };
@@ -1943,7 +1945,46 @@ private:
         set_text(m_doc, "drag-hint", text);
     }
 
+    std::string outside_drop_mode() const {
+        const std::string mode = m_ws.settings.get_or("explorer", "outside-drop", "ask");
+        return mode == "move" || mode == "copy" ? mode : std::string("ask");
+    }
+
+    void outside_drag_over(grove::Event& e) {
+        if (m_drag.active) return;
+        const std::string folder = m_ws.root.empty() ? std::string() : folder_for_item(e.target);
+        if (m_outside_drag && folder == m_outside_target) return;
+        m_outside_drag = true;
+        m_outside_target = folder;
+        highlight_drop(folder);
+        const std::string mode = outside_drop_mode();
+        const std::string verb = mode == "move" ? "Move" : mode == "copy" ? "Copy" : "Move or copy";
+        set_text(m_doc, "status-problems", folder.empty() ? std::string("Drop to open; drop on a folder in the explorer to put it there") : verb + " into " + folder_label(folder));
+    }
+
+    void outside_drag_end() {
+        if (!m_outside_drag) return;
+        m_outside_drag = false;
+        m_outside_target.clear();
+        highlight_drop(std::string());
+        refresh_status();
+        refresh_problems();
+    }
+
+    void outside_drop(const std::vector<std::string>& paths, const std::string& folder) {
+        const std::string mode = outside_drop_mode();
+        if (mode != "ask") {
+            transfer(paths, folder, mode == "copy", true);
+            return;
+        }
+        const std::string question = "Move or copy " + describe_items(paths) + " into '" + folder_label(folder) + "'?\n" + (paths.size() == 1 ? "Move takes it out of where it is now." : "Move takes them out of where they are now.");
+        ask_choice("Drop", question, { "Move", "Copy" }, [this, paths, folder](const std::string& choice) {
+            if (choice == "Move" || choice == "Copy") transfer(paths, folder, choice == "Copy", false);
+        });
+    }
+
     void files_dropped(grove::Event& e) {
+        outside_drag_end();
         std::vector<std::string> paths;
         for (const std::string& p : e.paths) {
             std::error_code ec;
@@ -1953,7 +1994,7 @@ private:
         e.default_prevented = true;
         const std::string folder = m_ws.root.empty() ? std::string() : folder_for_item(e.target);
         if (!folder.empty()) {
-            transfer(paths, folder, true, true);
+            outside_drop(paths, folder);
             return;
         }
         for (const std::string& p : paths) {
@@ -6361,6 +6402,8 @@ private:
     double m_fit_across = -1.0;
     double m_fit_down = -1.0;
     grove::Node* m_drop_node = nullptr;
+    bool m_outside_drag = false;
+    std::string m_outside_target;
     double m_suppress_click_until = 0.0;
     std::vector<std::string> m_clip;
     bool m_clip_cut = false;

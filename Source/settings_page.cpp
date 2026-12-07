@@ -292,6 +292,7 @@ const std::vector<SettingDoc>& setting_docs() {
         { "explorer", "preview-tabs", "Preview tabs", "Clicking a file once opens it in a preview tab (its name is in italics) that the next file you click replaces. Double-click a file or its tab, or edit it, to keep it open." },
         { "explorer", "confirm-delete", "Confirm delete", "Ask before moving files and folders to the trash." },
         { "explorer", "confirm-drag-and-drop", "Confirm moving and copying", "Ask before a drag in the explorer moves or copies files (hold Ctrl while dropping to copy)." },
+        { "explorer", "outside-drop", "Files dropped from outside", "What happens when you drop files from your file manager or desktop on a folder in the explorer: ask whether to move or copy them, always move them (they leave where they were), or always copy them." },
         { "explorer", "confirm-replace", "Confirm replacing", "Ask before a move, copy, paste or rename replaces a file or folder that's already there (Replace, Keep both or Skip). Turned off, what's there goes to the trash without asking." },
         { "terminal", "shell", "Shell", "The program the terminal runs. auto picks bash on Linux and macOS (or your $SHELL) and cmd.exe on Windows; you can name another, like zsh, powershell.exe or a full path. New terminals use it." },
         { "terminal", "prompt", "Prompt", "canopy shows bash's prompt as you@host:folder$ in color; shell keeps the prompt from your own .bashrc. New terminals use it." },
@@ -2093,6 +2094,8 @@ void SettingsPage::build_workbench(grove::Node& body) {
     bool_control(*row, "explorer", "confirm-delete");
     row = setting_row(body, "explorer", "confirm-drag-and-drop");
     bool_control(*row, "explorer", "confirm-drag-and-drop");
+    row = setting_row(body, "explorer", "outside-drop");
+    choice_control(*row, "explorer", "outside-drop", { "ask", "move", "copy" });
     row = setting_row(body, "explorer", "confirm-replace");
     bool_control(*row, "explorer", "confirm-replace");
     row = setting_row(body, "terminal", "shell");
