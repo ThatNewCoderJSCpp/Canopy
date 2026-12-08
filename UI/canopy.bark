@@ -196,6 +196,14 @@ body.moving-tab * {
     border-width: 1px;
 }
 
+#explorer item.drop-inside {
+    background: $hover;
+}
+
+#explorer.drop-target {
+    background: $hover;
+}
+
 #recent {
     max-height: 120px;
     overflow: auto;

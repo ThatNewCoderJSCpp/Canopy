@@ -10,6 +10,9 @@ editor {
     close-interpolation: true;
     signature-help: true;
     line-numbers: true;
+    caret-blink: true;
+    caret-blink-speed: 530;
+    caret-color: "";
     sticky-scroll: true;
     sticky-lines: 5;
     sticky-kinds: "all";

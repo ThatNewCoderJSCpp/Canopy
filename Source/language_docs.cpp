@@ -83,6 +83,7 @@ const std::vector<DocEntry>& grove_attribute_table() {
         { "indent", "input_code", "`spaces` (default) or `tabs`: what Tab and Enter insert" },
         { "language", "input_code", "`c`, `cpp`, `walnut`, `grove`, `bark`, `cmake` or `plain` (default); file extensions like `hpp` or `wal` work too" },
         { "line-numbers", "input_code", "`false` hides them" },
+        { "caret-blink", "input_code", "milliseconds the caret stays on and then off in each blink (`true` is 530); `off` or `false` keeps it solid. Without the attribute it doesn't blink. The caret stays solid while typing or moving" },
         { "sticky-scroll", "input_code", "`false` stops the first line of each enclosing block from staying at the top while scrolling" },
         { "sticky-lines", "input_code", "how many block lines sticky scroll keeps at the top at most (5)" },
         { "sticky-kinds", "input_code", "which blocks sticky scroll pins: any of `namespace`, `class`, `enum`, `function`, `control`, `tag`, `other`, or `all` (the default)" },
@@ -120,6 +121,7 @@ const std::vector<DocEntry>& grove_attribute_table() {
 const std::vector<DocEntry>& bark_property_table() {
     static const std::vector<DocEntry> entries = {
         { "accent-color", "inputs", "checked boxes and radios, slider fill and thumb, focused border, the caret and selection of `input_code`" },
+        { "caret-color", "`input_code`, `terminal`", "color of the caret (the accent color in `input_code` and the text color in a terminal if it isn't set)" },
         { "align", "blocks, `row`", "the easy way to place everything inside: `center`, or a side and/or a corner like `top`, `bottom right`, `center left`." },
         { "align-items", "blocks, `row`", "across it: `stretch` (default), `start`, `center`, `end`" },
         { "align-self", "a child", "its own `align-items`" },

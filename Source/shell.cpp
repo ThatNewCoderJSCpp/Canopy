@@ -1770,6 +1770,7 @@ private:
         m_explorer_old = std::move(m_items);
         m_items.clear();
         m_drop_node = nullptr;
+        m_drop_inside.clear();
         m_explorer_at = 0;
         std::size_t budget = 3000;
         if (multi_root()) {
@@ -1785,6 +1786,7 @@ private:
             if (!m_doc.remove(*explorer->children().back())) break;
         }
         m_explorer_old.clear();
+        if (!m_drop_folder.empty()) highlight_drop(std::string(m_drop_folder));
         m_doc.touch();
     }
 
@@ -1903,6 +1905,11 @@ private:
     void highlight_drop(const std::string& folder) {
         if (m_drop_node) grove::remove_class(m_doc, *m_drop_node, "drop-target");
         m_drop_node = nullptr;
+        for (grove::Node* n : m_drop_inside) grove::remove_class(m_doc, *n, "drop-inside");
+        m_drop_inside.clear();
+        grove::Node* explorer = m_doc.find_by_id("explorer");
+        if (explorer && explorer->has_class("drop-target")) grove::remove_class(m_doc, *explorer, "drop-target");
+        m_drop_folder = folder;
         if (!folder.empty()) {
             auto it = m_items.find(folder);
             if (it == m_items.end()) {
@@ -1913,6 +1920,15 @@ private:
             if (it != m_items.end()) {
                 m_drop_node = it->second;
                 grove::add_class(m_doc, *m_drop_node, "drop-target");
+                for (const std::string& p : m_visible) {
+                    if (p == it->first || !path_inside(p, it->first)) continue;
+                    const auto inside = m_items.find(p);
+                    if (inside == m_items.end()) continue;
+                    grove::add_class(m_doc, *inside->second, "drop-inside");
+                    m_drop_inside.push_back(inside->second);
+                }
+            } else if (explorer && !multi_root() && !m_ws.root.empty() && normalized(folder) == normalized(m_ws.root)) {
+                grove::add_class(m_doc, *explorer, "drop-target");
             }
         }
         m_doc.touch();
@@ -1992,14 +2008,20 @@ private:
         refresh_problems();
     }
 
+    static void drop_trace(const std::string& message) {
+        if (std::getenv("CANOPY_DROP_DEBUG")) std::fprintf(stderr, "%.2f drop: %s\n", now_seconds(), message.c_str());
+    }
+
     void outside_drop(const std::vector<std::string>& paths, const std::string& folder) {
         const std::string mode = outside_drop_mode();
+        drop_trace("outside_drop mode=" + mode + " folder=" + folder + " items=" + std::to_string(paths.size()));
         if (mode != "ask") {
             transfer(paths, folder, mode == "copy", true);
             return;
         }
         const std::string question = "Move or copy " + describe_items(paths) + " into '" + folder_label(folder) + "'?\n" + (paths.size() == 1 ? "Move takes it out of where it is now." : "Move takes them out of where they are now.");
         ask_choice("Drop", question, { "Move", "Copy" }, [this, paths, folder](const std::string& choice) {
+            drop_trace("choice=[" + choice + "]");
             if (choice == "Move" || choice == "Copy") transfer(paths, folder, choice == "Copy", false);
         });
     }
@@ -2009,6 +2031,7 @@ private:
         std::vector<std::string> paths;
         for (const std::string& p : e.paths) {
             std::error_code ec;
+            drop_trace("dropped [" + p + "] exists=" + (fs::exists(p, ec) ? std::string("yes") : std::string("no")));
             if (!p.empty() && fs::exists(p, ec)) paths.push_back(fs::path(p).lexically_normal().make_preferred().string());
         }
         if (paths.empty()) return;
@@ -2082,16 +2105,24 @@ private:
     void transfer(const std::vector<std::string>& sources_in, const std::string& folder, bool copy, bool ask) {
         std::vector<std::string> sources;
         const std::string target = normalized(folder);
+        drop_trace(std::string("transfer copy=") + (copy ? "yes" : "no") + " ask=" + (ask ? "yes" : "no") + " target=" + target);
         for (const std::string& src : sources_in) {
-            if (is_root(src)) continue;
+            if (is_root(src)) {
+                drop_trace("skip root " + src);
+                continue;
+            }
             const std::string n = normalized(src);
             if (path_inside(target, n)) {
                 notice("Can't put " + folder_label(src) + " inside itself");
                 continue;
             }
-            if (!copy && normalized(fs::path(n).parent_path().string()) == target) continue;
+            if (!copy && normalized(fs::path(n).parent_path().string()) == target) {
+                drop_trace("skip already there " + src);
+                continue;
+            }
             sources.push_back(src);
         }
+        drop_trace("sources=" + std::to_string(sources.size()));
         if (sources.empty()) return;
         std::vector<std::string> clashes;
         for (const std::string& src : sources) {
@@ -2099,7 +2130,11 @@ private:
             const bool same_folder = normalized(fs::path(normalized(src)).parent_path().string()) == target;
             if (!same_folder && fs::exists(fs::symlink_status(fs::path(folder) / fs::path(src).filename(), ec))) clashes.push_back(src);
         }
-        auto act = [this, sources, folder, copy](Clash clash) { copy ? copy_into(sources, folder, clash) : move_into(sources, folder, clash); };
+        drop_trace("clashes=" + std::to_string(clashes.size()));
+        auto act = [this, sources, folder, copy](Clash clash) {
+            drop_trace("act clash=" + std::to_string(static_cast<int>(clash)));
+            copy ? copy_into(sources, folder, clash) : move_into(sources, folder, clash);
+        };
         const std::string verb = copy ? "Copy" : "Move";
         const std::string question = verb + " " + describe_items(sources) + " into '" + folder_label(folder) + "'?";
         if (!clashes.empty() && m_ws.settings.flag("explorer", "confirm-replace", true)) {
@@ -2124,11 +2159,16 @@ private:
         options.options = choices;
         options.value = choices.front();
         grove::Node* popup = grove::create_popup(m_doc, nullptr, options);
+        drop_trace(std::string("ask_choice popup=") + (popup ? "made" : "none") + " title=" + title);
         if (!popup) {
             then(choices.front());
             return;
         }
-        m_doc.events().add_listener(popup, "ok", [popup, then](grove::Event&) { then(popup->attribute_or("value", "")); });
+        m_doc.events().add_listener(popup, "ok", [popup, then](grove::Event&) {
+            drop_trace("ask_choice ok value=[" + popup->attribute_or("value", "") + "]");
+            then(popup->attribute_or("value", ""));
+        });
+        m_doc.events().add_listener(popup, "cancel", [](grove::Event&) { drop_trace("ask_choice cancelled"); });
     }
 
     bool clear_destination(const fs::path& dest) {
@@ -2181,6 +2221,7 @@ private:
                 else if (path_inside(normalized(src), normalized(dest.string())) || !clear_destination(dest)) continue;
             }
             fs::rename(src, dest, ec);
+            drop_trace("rename " + src + " -> " + dest.string() + (ec ? " failed: " + ec.message() : std::string(" ok")));
             if (ec) {
                 std::error_code copy_ec;
                 fs::copy(src, dest, fs::copy_options::recursive | fs::copy_options::copy_symlinks, copy_ec);
@@ -2214,6 +2255,7 @@ private:
                 else if (path_inside(normalized(src), normalized(dest)) || !clear_destination(plain)) continue;
             }
             fs::copy(src, dest, fs::copy_options::recursive | fs::copy_options::copy_symlinks, ec);
+            drop_trace("copy " + src + " -> " + dest + (ec ? " failed: " + ec.message() : std::string(" ok")));
             if (ec) {
                 notice("Couldn't copy " + src + ": " + ec.message());
                 show_panel("output");
@@ -3495,6 +3537,9 @@ private:
         editor.set_attribute("complete-icons", m_ws.settings.flag("editor", "suggestion-icons", true) ? "true" : "false");
         editor.set_attribute("complete-kinds", m_ws.settings.flag("editor", "suggestion-kinds", true) ? "true" : "false");
         editor.set_attribute("line-numbers", m_ws.settings.flag("editor", "line-numbers", true) ? "true" : "false");
+        const long blink = static_cast<long>(m_ws.settings.number("editor", "caret-blink-speed").value_or(530.0));
+        editor.set_attribute("caret-blink", m_ws.settings.flag("editor", "caret-blink", true) ? std::to_string(std::clamp(blink, 100L, 2000L)) : "off");
+        grove::set_inline_style(m_doc, editor, "caret-color", m_ws.settings.get_or("editor", "caret-color", ""));
         editor.set_attribute("sticky-scroll", m_ws.settings.flag("editor", "sticky-scroll", true) ? "true" : "false");
         editor.set_attribute("sticky-lines", m_ws.settings.get_or("editor", "sticky-lines", "5"));
         editor.set_attribute("sticky-kinds", m_ws.settings.get_or("editor", "sticky-kinds", "all"));
@@ -4967,6 +5012,18 @@ private:
         return row.substr(b, site.callee_column - b) + site.callee;
     }
 
+    static std::string declared_prefix(const std::string& text, const CallSite& site) {
+        const std::vector<std::string> lines = text_lines(text);
+        if (site.callee_line >= lines.size()) return std::string();
+        const std::string& row = lines[site.callee_line];
+        std::size_t e = std::min(site.callee_column, row.size());
+        while (e > 0 && (row[e - 1] == ' ' || row[e - 1] == '\t')) --e;
+        if (e == 0 || row[e - 1] != ':' || (e > 1 && row[e - 2] == ':')) return std::string();
+        std::size_t b = 0;
+        while (b < e && (row[b] == ' ' || row[b] == '\t')) ++b;
+        return row.substr(b, e - b) + " ";
+    }
+
     void update_signature(OpenFile& f, const std::string& text, std::size_t line, std::size_t column) {
         if (!f.editor) return;
         const std::string language = f.editor->attribute_or("language", "plain");
@@ -4983,7 +5040,7 @@ private:
         m_signature_line = line;
         m_signature_column = column;
         std::vector<std::string> signatures;
-        const std::string key = f.path + "|" + qualified_callee(text, site);
+        const std::string key = f.path + "|" + declared_prefix(text, site) + qualified_callee(text, site);
         const auto cached = m_signature_cache.find(key);
         const bool fresh = cached != m_signature_cache.end() && now_seconds() - cached->second.first < 30.0;
         if (fresh) signatures = cached->second.second;
@@ -6568,6 +6625,8 @@ private:
     double m_fit_across = -1.0;
     double m_fit_down = -1.0;
     grove::Node* m_drop_node = nullptr;
+    std::vector<grove::Node*> m_drop_inside;
+    std::string m_drop_folder;
     bool m_outside_drag = false;
     std::string m_outside_target;
     double m_suppress_click_until = 0.0;

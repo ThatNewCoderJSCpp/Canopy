@@ -253,6 +253,9 @@ const std::vector<SettingDoc>& setting_docs() {
         { "editor", "signature-help", "Parameter hints", "Inside a call's ( or a constructor's {, show the function's overloads with the parameter you're on highlighted. Alt+Up and Alt+Down (or clicking the arrows) flip between overloads, and Escape hides it." },
         { "editor", "close-blocks", "Close blocks on Enter", "Pressing Enter after an opening { adds the closing line for you, based on the language: } end function name in Walnut, }; after a C++ class, and </tag> in Grove markup. Turn it off to only indent." },
         { "editor", "line-numbers", "Line numbers", "Show line numbers beside the code." },
+        { "editor", "caret-blink", "Blinking caret", "Make the text cursor blink. It stays solid while you type or move it, and starts blinking again once you stop. Turn it off for a cursor that never blinks." },
+        { "editor", "caret-blink-speed", "Blink speed", "How long the caret stays on, and then off, in each blink, in milliseconds. Smaller is faster; 530 is the usual speed." },
+        { "editor", "caret-color", "Caret color", "Color of the text cursor. Reset goes back to the theme's accent color." },
         { "editor", "sticky-scroll", "Sticky scroll", "While scrolling, keep the first line of each block you're inside (a namespace, class, function...) pinned at the top of the editor. Click a pinned line to jump to it." },
         { "editor", "sticky-lines", "Sticky lines", "The most lines sticky scroll pins at once. It never takes more than a third of the editor." },
         { "editor", "sticky-kinds", "Sticky blocks", "Which kinds of blocks sticky scroll pins: namespaces (and modules and extern blocks), classes (and structs, unions, interfaces), enums, functions (and methods and lambdas), control (if, for, while, switch, try...), tags (Grove and HTML elements) and other blocks (initializers, Bark rules, JSON objects). Blocks you leave out are skipped, so the ones inside them can still be pinned." },
@@ -1654,6 +1657,16 @@ void SettingsPage::bool_control(grove::Node& row, const std::string& section, co
     m_doc.append_child(row, *input);
 }
 
+void SettingsPage::color_control(grove::Node& row, const std::string& section, const std::string& key, const std::string& fallback) {
+    grove::Node* input = m_doc.create_element("input_color");
+    input->set_attribute("class", "setting-control");
+    const std::string value = m_ws.settings.get_or(section, key, "");
+    input->set_attribute("value", value.empty() ? fallback : value);
+    input->set_attribute("data-section", section);
+    input->set_attribute("data-key", key);
+    m_doc.append_child(row, *input);
+}
+
 void SettingsPage::choice_control(grove::Node& row, const std::string& section, const std::string& key, const std::vector<std::string>& choices) {
     grove::Node* group = add(row, "row", "", "setting-choices");
     const std::string current = m_ws.settings.get_or(section, key, "");
@@ -1750,6 +1763,12 @@ void SettingsPage::build_editor(grove::Node& body) {
     bool_control(*row, "editor", "signature-help");
     row = setting_row(body, "editor", "line-numbers");
     bool_control(*row, "editor", "line-numbers");
+    row = setting_row(body, "editor", "caret-blink");
+    bool_control(*row, "editor", "caret-blink");
+    row = setting_row(body, "editor", "caret-blink-speed");
+    integer_control(*row, "editor", "caret-blink-speed", 100, 2000);
+    row = setting_row(body, "editor", "caret-color");
+    color_control(*row, "editor", "caret-color", "#89b4fa");
     row = setting_row(body, "editor", "sticky-scroll");
     bool_control(*row, "editor", "sticky-scroll");
     row = setting_row(body, "editor", "sticky-lines");
@@ -2893,6 +2912,11 @@ void SettingsPage::on_change(grove::Event& e) {
         quoted = false;
     } else if (tag == "input_radio") {
         value = grove::radio_choice(m_doc, target->attribute_or("name", "")).value_or("");
+    } else if (tag == "input_color") {
+        const std::optional<grove::bark::Rgba> color = grove::input_color(*target);
+        if (!color) return;
+        value = hex_color(*color);
+        quoted = true;
     } else {
         value = grove::input_string(*target).value_or("");
         if (section == "toolchain" || (section == "viewer" && (key == "pdf" || key == "latex"))) {

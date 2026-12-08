@@ -97,6 +97,7 @@ private:
     void text_control(grove::Node& row, const std::string& section, const std::string& key, const std::string& width = "260px");
     void integer_control(grove::Node& row, const std::string& section, const std::string& key, int min, int max);
     void bool_control(grove::Node& row, const std::string& section, const std::string& key);
+    void color_control(grove::Node& row, const std::string& section, const std::string& key, const std::string& fallback);
     void size_control(grove::Node& row, const std::string& section, const std::string& key, const std::string& fallback);
     void font_control(grove::Node& row, const std::string& section, const std::string& key);
     void on_size_change(grove::Node& target);
