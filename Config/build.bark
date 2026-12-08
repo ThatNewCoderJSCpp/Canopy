@@ -2,4 +2,5 @@ build {
     mode: debug;
     output-dir: "build";
     save-before-build: true;
+    show-build-time: true;
 }

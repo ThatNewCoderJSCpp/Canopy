@@ -5,6 +5,10 @@ editor {
     insert-spaces: true;
     backspace-to-tab-stop: true;
     close-blocks: true;
+    close-brackets: false;
+    close-quotes: true;
+    close-interpolation: true;
+    signature-help: true;
     line-numbers: true;
     sticky-scroll: true;
     sticky-lines: 5;

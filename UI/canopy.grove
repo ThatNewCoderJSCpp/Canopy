@@ -31,9 +31,9 @@
                 <row id="tab-bar">
                     <row id="tabs"></row>
                     <row id="tab-actions">
-                        <button id="build-button">Build</button>
+                        <button id="build-button" title="Build the open file">Build</button>
+                        <button id="run-button" class="primary" title="Build the open file and run it (F5)">Run</button>
                         <button id="profile-button" title="Run a Walnut program with timing added, then show its slowest lines and functions with suggestions">Profile</button>
-                        <button id="run-button" class="primary">Run</button>
                     </row>
                 </row>
                 <column id="find-bar" class="hidden">

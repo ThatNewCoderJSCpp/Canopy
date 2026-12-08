@@ -258,7 +258,7 @@ body.moving-tab * {
 }
 
 #tab-actions {
-    width: 150px;
+    width: 230px;
     gap: 6px;
     padding: 5px 8px;
     justify-content: end;
@@ -1389,6 +1389,11 @@ input_code.dump {
 .profile-code {
     color: $muted;
     white-space: pre;
+}
+
+.profile-columns {
+    flex-wrap: wrap;
+    row-gap: 16px;
 }
 
 .profile-suggestions {

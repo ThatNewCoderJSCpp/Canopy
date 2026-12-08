@@ -102,6 +102,9 @@ const std::vector<Shortcut>& shortcuts() {
         out.push_back(fixed("Show suggestions", "Open the suggestion list at the caret, even when it didn't open by itself", "Editor", "Ctrl+Space"));
         out.push_back(fixed("Accept a suggestion", "Put the highlighted suggestion in (Enter too, if that's turned on in Settings)", "Editor", "Tab"));
         out.push_back(fixed("Close suggestions", "Hide the suggestion list until you start another word", "Editor", "Escape"));
+        out.push_back(fixed("Previous overload", "In the parameter hints of a call, show the overload before this one", "Editor", "Alt+Up"));
+        out.push_back(fixed("Next overload", "In the parameter hints of a call, show the next overload", "Editor", "Alt+Down"));
+        out.push_back(fixed("Hide parameter hints", "Hide the parameter hints until the caret moves into another call", "Editor", "Escape"));
         out.push_back(fixed("Select a word", "Pick the whole word under the mouse", "Mouse", "Double-click"));
         out.push_back(fixed("Select text", "Drag across the text to select it", "Mouse", "Drag"));
         out.push_back(fixed("Extend the selection", "Select from the caret to where you click", "Mouse", "Shift+Click"));

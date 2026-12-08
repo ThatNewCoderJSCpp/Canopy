@@ -247,6 +247,10 @@ const std::vector<SettingDoc>& setting_docs() {
         { "editor", "tab-size", "Tab size", "How many columns a tab takes up: in the editor, and in the Output and other panels, Markdown previews and hovers too." },
         { "editor", "insert-spaces", "Insert spaces", "Tab and Enter insert spaces instead of tab characters." },
         { "editor", "backspace-to-tab-stop", "Backspace to tab stop", "At a tab stop with a whole level of spaces before it, Backspace deletes the level at once, like deleting a tab. Between tab stops it deletes one space at a time. Turn it off to always delete one space." },
+        { "editor", "close-quotes", "Close quotes", "Typing \", ' or ` adds the closing one too (not right after a letter or digit, so don't stays as it is). Typing it again steps over the one that was added, and a selection gets wrapped in quotes." },
+        { "editor", "close-brackets", "Close brackets", "Typing (, [ or { adds the closing bracket too. Typing the closing one steps over it, and a selection gets wrapped." },
+        { "editor", "close-interpolation", "Close ${", "Typing { right after $ adds the }, for ${...} in Walnut text and JavaScript template strings, even with Close brackets off." },
+        { "editor", "signature-help", "Parameter hints", "Inside a call's ( or a constructor's {, show the function's overloads with the parameter you're on highlighted. Alt+Up and Alt+Down (or clicking the arrows) flip between overloads, and Escape hides it." },
         { "editor", "close-blocks", "Close blocks on Enter", "Pressing Enter after an opening { adds the closing line for you, based on the language: } end function name in Walnut, }; after a C++ class, and </tag> in Grove markup. Turn it off to only indent." },
         { "editor", "line-numbers", "Line numbers", "Show line numbers beside the code." },
         { "editor", "sticky-scroll", "Sticky scroll", "While scrolling, keep the first line of each block you're inside (a namespace, class, function...) pinned at the top of the editor. Click a pinned line to jump to it." },
@@ -289,6 +293,7 @@ const std::vector<SettingDoc>& setting_docs() {
         { "build", "mode", "Mode", "Debug builds are quick to make and easy to debug; release builds run fast." },
         { "build", "output-dir", "Output folder", "Where programs are built, inside the open folder." },
         { "build", "save-before-build", "Save before building", "Save the file you're building first." },
+        { "build", "show-build-time", "Show how long the build took", "After Build or Run, add a line to Output with how long building took (Run already shows how long the program ran)." },
         { "explorer", "preview-tabs", "Preview tabs", "Clicking a file once opens it in a preview tab (its name is in italics) that the next file you click replaces. Double-click a file or its tab, or edit it, to keep it open." },
         { "explorer", "confirm-delete", "Confirm delete", "Ask before moving files and folders to the trash." },
         { "explorer", "confirm-drag-and-drop", "Confirm moving and copying", "Ask before a drag in the explorer moves or copies files (hold Ctrl while dropping to copy)." },
@@ -1735,6 +1740,14 @@ void SettingsPage::build_editor(grove::Node& body) {
     bool_control(*row, "editor", "backspace-to-tab-stop");
     row = setting_row(body, "editor", "close-blocks");
     bool_control(*row, "editor", "close-blocks");
+    row = setting_row(body, "editor", "close-brackets");
+    bool_control(*row, "editor", "close-brackets");
+    row = setting_row(body, "editor", "close-quotes");
+    bool_control(*row, "editor", "close-quotes");
+    row = setting_row(body, "editor", "close-interpolation");
+    bool_control(*row, "editor", "close-interpolation");
+    row = setting_row(body, "editor", "signature-help");
+    bool_control(*row, "editor", "signature-help");
     row = setting_row(body, "editor", "line-numbers");
     bool_control(*row, "editor", "line-numbers");
     row = setting_row(body, "editor", "sticky-scroll");
@@ -2084,6 +2097,8 @@ void SettingsPage::build_build(grove::Node& body) {
     text_control(*row, "build", "output-dir", "200px");
     row = setting_row(body, "build", "save-before-build");
     bool_control(*row, "build", "save-before-build");
+    row = setting_row(body, "build", "show-build-time");
+    bool_control(*row, "build", "show-build-time");
 }
 
 void SettingsPage::build_workbench(grove::Node& body) {

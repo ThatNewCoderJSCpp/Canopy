@@ -19,6 +19,7 @@
 #include <canopy/markdown.hpp>
 #include <canopy/settings_page.hpp>
 #include <canopy/shortcuts.hpp>
+#include <canopy/signature_help.hpp>
 #include <canopy/terminal.hpp>
 #include <canopy/version.hpp>
 #include <canopy/viewers.hpp>
@@ -506,6 +507,7 @@ public:
         listen_by_id("editors", "cursor", [this](grove::Event& e) {
             set_text(m_doc, "status-cursor", "Ln " + std::to_string(static_cast<long>(e.x)) + ", Col " + std::to_string(static_cast<long>(e.y)));
             if (const grove::Node* editor = with_attribute(e.target, "data-path")) m_carets[editor->attribute_or("data-path", "")] = { static_cast<std::size_t>(e.x), static_cast<std::size_t>(e.y) };
+            editor_signature(e);
         });
         listen_by_id("editors", "hover", [this](grove::Event& e) { editor_hover(e); });
         listen_by_id("editors", "complete", [this](grove::Event& e) { editor_complete(e); });
@@ -924,6 +926,7 @@ public:
         m_job_steps = steps.size();
         m_job_program = run && (!plan.run.empty() || plan.run_error.empty());
         m_job_file = m_active;
+        m_job_build = true;
         m_job.start(std::move(steps), plan.folder);
     }
 
@@ -965,6 +968,7 @@ public:
         m_job_program = false;
         m_job_file = m_active;
         m_job_profile = json.string();
+        m_job_build = false;
         m_job.start({ plan.command }, plan.folder);
     }
 
@@ -1004,6 +1008,7 @@ public:
         m_job_steps = 1;
         m_job_program = false;
         m_job_file = m_active;
+        m_job_build = false;
         m_job.start({ plan.command }, plan.folder);
     }
 
@@ -1027,6 +1032,22 @@ public:
         show_panel("profile");
     }
 
+    static std::string profile_snippet(const std::string& text) {
+        const std::size_t begin = text.find_first_not_of(" \t");
+        if (begin == std::string::npos) return std::string();
+        std::string out;
+        std::size_t shown = 0;
+        for (std::size_t i = begin; i < text.size(); ++i) {
+            const unsigned char c = static_cast<unsigned char>(text[i]);
+            if ((c & 0xC0) != 0x80) {
+                if (shown == 48) return out + "\xE2\x80\xA6";
+                ++shown;
+            }
+            out += c == '\t' ? ' ' : static_cast<char>(c);
+        }
+        return out;
+    }
+
     std::string profile_place(const std::string& file, std::size_t line) const {
         return display_name(file) + ":" + std::to_string(line);
     }
@@ -1047,7 +1068,7 @@ public:
         add(m_doc, *title, "text", display_name(m_profile_file) + " \xC2\xB7 " + profile_duration(p.total_ns) + " in your code \xC2\xB7 the run took " + profile_duration(p.wall_ns) + memory + (p.exit_code ? " \xC2\xB7 exit " + std::to_string(p.exit_code) : std::string()), "stats-title");
         grove::Node* again = add(m_doc, *title, "link", "Profile again", "profile-again");
         again->set_attribute("data-profile-again", "1");
-        grove::Node* columns = add(m_doc, *view, "row", "", "stats-columns");
+        grove::Node* columns = add(m_doc, *view, "row", "", "stats-columns profile-columns");
 
         grove::Node* lines = add(m_doc, *columns, "column", "", "stats-table profile-table");
         add(m_doc, *lines, "text", "Slowest lines", "stats-heading");
@@ -1061,7 +1082,7 @@ public:
             add(m_doc, *row, "text", percent_label(l.percent), "profile-percent");
             add(m_doc, *row, "text", profile_duration(l.ns), "profile-time");
             add(m_doc, *row, "text", profile_place(l.file, l.line), "profile-place");
-            add(m_doc, *row, "text", l.text, "profile-code");
+            add(m_doc, *row, "text", profile_snippet(l.text), "profile-code");
         }
 
         if (!p.functions.empty()) {
@@ -1083,7 +1104,7 @@ public:
                 add(m_doc, *row, "text", profile_duration(f.total_ns), "profile-time");
                 add(m_doc, *row, "text", std::to_string(static_cast<unsigned long long>(f.calls)) + (f.calls == 1 ? " call" : " calls"), "profile-calls");
                 add(m_doc, *row, "text", growth ? (growth->measured_time.empty() ? growth->time : growth->measured_time) : std::string(), "profile-growth");
-                add(m_doc, *row, "text", f.name, "profile-code");
+                add(m_doc, *row, "text", profile_snippet(f.name), "profile-code");
             }
         }
 
@@ -1101,7 +1122,7 @@ public:
                 add(m_doc, *row, "text", percent_label(m.percent), "profile-percent");
                 add(m_doc, *row, "text", profile_bytes(m.bytes), "profile-time");
                 add(m_doc, *row, "text", profile_place(m.file, m.line), "profile-place");
-                add(m_doc, *row, "text", m.text, "profile-code");
+                add(m_doc, *row, "text", profile_snippet(m.text), "profile-code");
             }
         }
 
@@ -3467,6 +3488,10 @@ private:
         editor.set_attribute("indent", m_ws.settings.flag("editor", "insert-spaces", true) ? "spaces" : "tabs");
         editor.set_attribute("tab-backspace", m_ws.settings.flag("editor", "backspace-to-tab-stop", true) ? "true" : "false");
         editor.set_attribute("close-blocks", m_ws.settings.flag("editor", "close-blocks", true) ? "true" : "false");
+        editor.set_attribute("close-brackets", m_ws.settings.flag("editor", "close-brackets", false) ? "true" : "false");
+        editor.set_attribute("close-quotes", m_ws.settings.flag("editor", "close-quotes", true) ? "true" : "false");
+        editor.set_attribute("close-interpolation", m_ws.settings.flag("editor", "close-interpolation", true) ? "true" : "false");
+        if (!m_ws.settings.flag("editor", "signature-help", true)) editor.remove_attribute("signature");
         editor.set_attribute("complete-icons", m_ws.settings.flag("editor", "suggestion-icons", true) ? "true" : "false");
         editor.set_attribute("complete-kinds", m_ws.settings.flag("editor", "suggestion-kinds", true) ? "true" : "false");
         editor.set_attribute("line-numbers", m_ws.settings.flag("editor", "line-numbers", true) ? "true" : "false");
@@ -4892,7 +4917,130 @@ private:
         m_walnut_complete.start(ask.path, walnut_complete_command(walnut->path, ask.path, m_ws.settings.get_or("language.walnut", "flags", ""), ask.line, ask.column), ask.text);
     }
 
+    void editor_signature(grove::Event& e) {
+        OpenFile* f = nullptr;
+        std::string text;
+        std::size_t line = 0;
+        std::size_t column = 0;
+        if (!event_position(e, f, text, line, column)) return;
+        update_signature(*f, text, line, column);
+    }
+
+    static void clear_signature(OpenFile& f) {
+        if (f.editor && f.editor->has_attribute("signature")) f.editor->remove_attribute("signature");
+    }
+
+    std::vector<std::string> fallback_signatures(const OpenFile& f, const std::string& language, const std::string& text, const CallSite& site) {
+        std::vector<std::string> out;
+        auto add = [&out](const std::string& sig) {
+            if (!sig.empty() && sig.find('(') != std::string::npos && std::find(out.begin(), out.end(), sig) == out.end()) out.push_back(sig);
+        };
+        if (language == "walnut") {
+            const auto w = m_walnut.find(f.path);
+            if (w != m_walnut.end()) {
+                const std::vector<std::string> lines = text_lines(text);
+                if (const WalnutHover* h = walnut_hover_at(w->second.hovers, lines, site.callee_line, site.callee_column)) {
+                    for (const std::string& o : h->overloads) add(o);
+                    if (out.empty() && (h->code.rfind("function", 0) == 0 || h->code.rfind("constructor", 0) == 0 || h->code.rfind("template", 0) == 0)) add(h->code);
+                }
+            }
+            return out;
+        }
+        if (language == "c" || language == "cpp") {
+            for (const Symbol& s : m_intel.symbols_near(f.path, "c")) {
+                if (s.name == site.callee && (s.kind == "function" || s.kind == "method" || s.kind == "constructor")) add(s.signature);
+            }
+        }
+        return out;
+    }
+
+    static std::string qualified_callee(const std::string& text, const CallSite& site) {
+        const std::vector<std::string> lines = text_lines(text);
+        if (site.callee_line >= lines.size()) return site.callee;
+        const std::string& row = lines[site.callee_line];
+        std::size_t b = std::min(site.callee_column, row.size());
+        while (b > 0) {
+            const char c = row[b - 1];
+            if (std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == ':' || c == '.' || c == '>' || c == '-' || static_cast<unsigned char>(c) >= 0x80) --b;
+            else break;
+        }
+        return row.substr(b, site.callee_column - b) + site.callee;
+    }
+
+    void update_signature(OpenFile& f, const std::string& text, std::size_t line, std::size_t column) {
+        if (!f.editor) return;
+        const std::string language = f.editor->attribute_or("language", "plain");
+        if (!m_ws.settings.flag("editor", "signature-help", true) || (language != "walnut" && language != "c" && language != "cpp")) {
+            clear_signature(f);
+            return;
+        }
+        const CallSite site = find_call_site(text, line, column, language);
+        if (!site.ok) {
+            clear_signature(f);
+            return;
+        }
+        m_signature_path = f.path;
+        m_signature_line = line;
+        m_signature_column = column;
+        std::vector<std::string> signatures;
+        const std::string key = f.path + "|" + qualified_callee(text, site);
+        const auto cached = m_signature_cache.find(key);
+        const bool fresh = cached != m_signature_cache.end() && now_seconds() - cached->second.first < 30.0;
+        if (fresh) signatures = cached->second.second;
+        if (language == "walnut" && !fresh && m_ws.toolchain.get("walnut")) {
+            m_signature_ask = WalnutCompletionAsk{ key, f.path, text, site.callee_line + 1, site.callee_column + 1 };
+            start_walnut_signature();
+        }
+        if (signatures.empty()) signatures = fallback_signatures(f, language, text, site);
+        if (signatures.empty()) {
+            clear_signature(f);
+            return;
+        }
+        const std::string value = signature_attribute(signatures, site, pick_signature(signatures, site), std::string());
+        if (f.editor->attribute_or("signature", "") != value) {
+            f.editor->set_attribute("signature", value);
+            m_doc.touch();
+        }
+    }
+
+    void start_walnut_signature() {
+        if (!m_signature_ask || m_walnut_signature.running()) return;
+        const Tool* walnut = m_ws.toolchain.get("walnut");
+        if (!walnut) {
+            m_signature_ask.reset();
+            return;
+        }
+        const WalnutCompletionAsk ask = *m_signature_ask;
+        m_signature_ask.reset();
+        if (ask.key == m_signature_running_key) return;
+        m_signature_running_key = ask.key;
+        std::vector<std::string> command = walnut_complete_command(walnut->path, ask.path, m_ws.settings.get_or("language.walnut", "flags", ""), ask.line, ask.column);
+        command.push_back("--signature");
+        m_walnut_signature.start(ask.path, std::move(command), ask.text);
+    }
+
+    void poll_signature() {
+        if (std::optional<SemanticJob::Done> done = m_walnut_signature.take()) {
+            const WalnutCompletions result = parse_walnut_complete(done->output);
+            const std::string key = m_signature_running_key;
+            m_signature_running_key.clear();
+            if (m_signature_cache.size() > 200) m_signature_cache.clear();
+            auto& entry = m_signature_cache[key];
+            entry.first = now_seconds();
+            entry.second.clear();
+            if (result.ok && result.mode == "signature") for (const grove::CompletionItem& item : result.items) entry.second.push_back(item.label);
+            if (!entry.second.empty()) {
+                if (OpenFile* f = find_file(m_signature_path); f && f->editor && f->path == m_active) {
+                    const std::string text = grove::input_string(*f->editor).value_or("");
+                    update_signature(*f, text, m_signature_line, m_signature_column);
+                }
+            }
+        }
+        start_walnut_signature();
+    }
+
     void poll_completion() {
+        poll_signature();
         if (std::optional<SemanticJob::Done> done = m_walnut_complete.take()) {
             const WalnutCompletions result = parse_walnut_complete(done->output);
             const std::string key = m_complete_running_key;
@@ -5326,6 +5474,16 @@ private:
         std::vector<RunStats> stats = m_job.take_stats();
         const bool program_ran = m_job_program && !stats.empty() && stats.size() == m_job_steps;
         if (program_ran) m_output += "\n" + run_stats_summary(stats.back()) + "\n";
+        if (m_job_build && m_ws.settings.flag("build", "show-build-time", true)) {
+            const std::size_t build_steps = program_ran ? stats.size() - 1 : stats.size();
+            std::int64_t build_us = 0;
+            bool measured = false;
+            for (std::size_t i = 0; i < build_steps; ++i) {
+                build_us += stats[i].wall_us;
+                measured = measured || stats[i].measured || stats[i].wall_us > 0;
+            }
+            if (measured && build_steps > 0) m_output += "Build took " + format_duration_us(build_us) + (build_steps > 1 ? " (" + std::to_string(build_steps) + " steps)" : std::string()) + "\n";
+        }
         if (!stats.empty()) {
             RunRecord record;
             record.file = m_job_file;
@@ -6346,6 +6504,13 @@ private:
     std::string m_complete_last_key;
     CompletionRequest m_complete_last;
     std::map<std::string, WalnutCompletionCache> m_walnut_completions;
+    SemanticJob m_walnut_signature;
+    std::optional<WalnutCompletionAsk> m_signature_ask;
+    std::string m_signature_running_key;
+    std::map<std::string, std::pair<double, std::vector<std::string>>> m_signature_cache;
+    std::string m_signature_path;
+    std::size_t m_signature_line = 0;
+    std::size_t m_signature_column = 0;
     CodeIntel m_intel;
     std::map<std::string, WalnutInfo> m_walnut;
     std::map<std::string, std::size_t> m_overload_page;
@@ -6375,6 +6540,7 @@ private:
     std::string m_profile_file;
     std::size_t m_job_steps = 0;
     bool m_job_program = false;
+    bool m_job_build = false;
     std::string m_job_file;
     std::size_t m_caret_serial = 0;
     std::map<std::string, Viewer> m_viewers;

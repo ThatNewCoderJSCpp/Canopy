@@ -671,8 +671,8 @@ std::string walnut_hover_markdown(const WalnutHover& h, std::size_t page) {
     const bool paged = h.overloads.size() > 1;
     const std::size_t at = paged ? page % h.overloads.size() : 0;
     if (paged) {
-        md += "```walnut\n" + shorten_text(h.overloads[at]) + "\n```\n";
         md += "[\xE2\x80\xB9](overload:previous) " + std::to_string(at + 1) + " of " + std::to_string(h.overloads.size()) + " [\xE2\x80\xBA](overload:next)\n";
+        md += "```walnut\n" + shorten_text(h.overloads[at]) + "\n```\n";
         if (h.guess) md += at == 0 ? "**Most likely.** This call can't be decided here, so these are the candidates, most likely first.\n" : "**Candidate " + std::to_string(at + 1) + "** of the ones this call might mean.\n";
         if (at > 0) return md;
     } else if (!h.code.empty()) {
