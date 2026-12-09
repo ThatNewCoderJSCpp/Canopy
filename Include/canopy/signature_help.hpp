@@ -23,7 +23,11 @@ struct CallSite {
 
 CallSite find_call_site(const std::string& text, std::size_t line, std::size_t column, const std::string& language);
 
+CallSite find_call_site(const std::string& text, std::size_t line, std::size_t column, const std::string& language, bool angles);
+
 std::vector<std::pair<std::size_t, std::size_t>> signature_parameters(const std::string& signature);
+
+std::vector<std::pair<std::size_t, std::size_t>> signature_parameters(const std::string& signature, bool angle);
 
 std::size_t pick_signature(const std::vector<std::string>& signatures, const CallSite& site);
 

@@ -31,6 +31,10 @@ struct Open {
 } // namespace
 
 CallSite find_call_site(const std::string& text, std::size_t line, std::size_t column, const std::string& language) {
+    return find_call_site(text, line, column, language, true);
+}
+
+CallSite find_call_site(const std::string& text, std::size_t line, std::size_t column, const std::string& language, bool template_angles) {
     CallSite site;
     std::size_t caret = 0;
     for (std::size_t l = 0; l < line && caret < text.size(); ++l) {
@@ -46,6 +50,7 @@ CallSite find_call_site(const std::string& text, std::size_t line, std::size_t c
         start = nl == std::string::npos ? 0 : nl + 1;
     }
     const bool hash_comments = language == "python" || language == "cmake" || language == "shell";
+    const bool angles = template_angles && (language == "walnut" || language == "cpp");
     std::vector<Open> stack;
     std::size_t i = start;
     while (i < caret) {
@@ -91,7 +96,11 @@ CallSite find_call_site(const std::string& text, std::size_t line, std::size_t c
             i = j + 1;
             continue;
         }
-        if (c == '(' || c == '[' || c == '{') {
+        if (c == '<' && angles && i > start && ident_char(text[i - 1]) && !(i + 1 < caret && (text[i + 1] == '<' || text[i + 1] == '='))) {
+            stack.push_back(Open{ c, i, 0, true });
+        } else if (c == '>' && !stack.empty() && stack.back().angle && !(i > start && (text[i - 1] == '-' || text[i - 1] == '='))) {
+            stack.pop_back();
+        } else if (c == '(' || c == '[' || c == '{') {
             stack.push_back(Open{ c, i, 0, false });
         } else if (c == ')' || c == ']' || c == '}') {
             const char want = c == ')' ? '(' : c == ']' ? '[' : '{';
@@ -125,6 +134,16 @@ CallSite find_call_site(const std::string& text, std::size_t line, std::size_t c
         } else if (e == start || !ident_char(text[e - 1])) {
             if (o.c == '{') return site;
             continue;
+        }
+        if (o.c == '<') {
+            std::size_t b = e;
+            while (b > start && ident_char(text[b - 1])) --b;
+            std::size_t w = b;
+            while (w > start && (text[w - 1] == ' ' || text[w - 1] == '\t')) --w;
+            std::size_t p = w;
+            while (p > start && ident_char(text[p - 1])) --p;
+            const std::string before = text.substr(p, w - p);
+            if (before == "class" || before == "struct" || before == "union" || before == "function" || before == "concept" || before == "interface") return site;
         }
         std::size_t b = e;
         while (b > start && ident_char(text[b - 1])) --b;
@@ -174,11 +193,20 @@ CallSite find_call_site(const std::string& text, std::size_t line, std::size_t c
 }
 
 std::vector<std::pair<std::size_t, std::size_t>> signature_parameters(const std::string& signature) {
+    return signature_parameters(signature, false);
+}
+
+std::vector<std::pair<std::size_t, std::size_t>> signature_parameters(const std::string& signature, bool angle) {
     std::vector<std::pair<std::size_t, std::size_t>> out;
     std::size_t open = std::string::npos;
     int depth = 0;
     std::size_t name_end = signature.find('(');
-    if (signature.rfind("template", 0) == 0 || signature.rfind("operator(", 0) == 0) {
+    if (angle) {
+        const std::size_t lt = signature.find('<');
+        if (lt != std::string::npos && lt > 0 && ident_char(signature[lt - 1]) && (name_end == std::string::npos || lt < name_end)) name_end = lt;
+        else return out;
+    }
+    if (!angle && (signature.rfind("template", 0) == 0 || signature.rfind("operator(", 0) == 0)) {
         std::size_t f = signature.find(" function(");
         if (f == std::string::npos) f = signature.find("constructor");
         if (f != std::string::npos) name_end = signature.find('(', f);
@@ -229,8 +257,8 @@ bool variadic(const std::string& signature, const std::pair<std::size_t, std::si
     return signature.substr(p.first, p.second - p.first).find("...") != std::string::npos;
 }
 
-std::size_t active_parameter(const std::string& signature, std::size_t argument) {
-    const auto params = signature_parameters(signature);
+std::size_t active_parameter(const std::string& signature, std::size_t argument, bool angle) {
+    const auto params = signature_parameters(signature, angle);
     if (params.empty()) return static_cast<std::size_t>(-1);
     if (argument < params.size()) return argument;
     if (variadic(signature, params.back())) return params.size() - 1;
@@ -244,7 +272,7 @@ std::size_t pick_signature(const std::vector<std::string>& signatures, const Cal
     std::size_t best = 0;
     long best_score = -1000000;
     for (std::size_t i = 0; i < signatures.size(); ++i) {
-        const auto params = signature_parameters(signatures[i]);
+        const auto params = signature_parameters(signatures[i], site.opener == '<');
         bool varargs = false;
         std::size_t required = 0;
         for (const auto& p : params) {
@@ -272,8 +300,8 @@ std::string signature_attribute(const std::vector<std::string>& signatures, cons
         std::string sig = raw;
         std::replace(sig.begin(), sig.end(), '\n', ' ');
         std::replace(sig.begin(), sig.end(), '\t', ' ');
-        const auto params = signature_parameters(sig);
-        const std::size_t p = active_parameter(sig, site.argument);
+        const auto params = signature_parameters(sig, site.opener == '<');
+        const std::size_t p = active_parameter(sig, site.argument, site.opener == '<');
         std::size_t b = 0;
         std::size_t e = 0;
         if (p < params.size()) {

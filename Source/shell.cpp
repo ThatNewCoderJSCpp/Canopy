@@ -3532,6 +3532,7 @@ private:
         editor.set_attribute("close-blocks", m_ws.settings.flag("editor", "close-blocks", true) ? "true" : "false");
         editor.set_attribute("close-brackets", m_ws.settings.flag("editor", "close-brackets", false) ? "true" : "false");
         editor.set_attribute("close-quotes", m_ws.settings.flag("editor", "close-quotes", true) ? "true" : "false");
+        editor.set_attribute("close-angles", m_ws.settings.flag("editor", "close-brackets", false) && m_ws.settings.flag("editor", "close-angles", true) ? "true" : "false");
         editor.set_attribute("close-interpolation", m_ws.settings.flag("editor", "close-interpolation", true) ? "true" : "false");
         if (!m_ws.settings.flag("editor", "signature-help", true)) editor.remove_attribute("signature");
         editor.set_attribute("complete-icons", m_ws.settings.flag("editor", "suggestion-icons", true) ? "true" : "false");
@@ -4789,6 +4790,7 @@ private:
         std::string text;
         std::size_t line = 0;
         std::size_t column = 0;
+        bool angle = false;
     };
 
     struct WalnutCompletionCache {
@@ -5031,7 +5033,12 @@ private:
             clear_signature(f);
             return;
         }
-        const CallSite site = find_call_site(text, line, column, language);
+        CallSite site = find_call_site(text, line, column, language);
+        if (site.ok && site.opener == '<') {
+            const auto known = m_signature_cache.find(f.path + "|<" + qualified_callee(text, site));
+            const bool not_template = language != "walnut" || (known != m_signature_cache.end() && known->second.second.empty() && now_seconds() - known->second.first < 30.0);
+            if (not_template) site = find_call_site(text, line, column, language, false);
+        }
         if (!site.ok) {
             clear_signature(f);
             return;
@@ -5040,15 +5047,16 @@ private:
         m_signature_line = line;
         m_signature_column = column;
         std::vector<std::string> signatures;
-        const std::string key = f.path + "|" + declared_prefix(text, site) + qualified_callee(text, site);
+        const bool angle = site.opener == '<';
+        const std::string key = f.path + "|" + (angle ? std::string("<") : declared_prefix(text, site)) + qualified_callee(text, site);
         const auto cached = m_signature_cache.find(key);
         const bool fresh = cached != m_signature_cache.end() && now_seconds() - cached->second.first < 30.0;
         if (fresh) signatures = cached->second.second;
         if (language == "walnut" && !fresh && m_ws.toolchain.get("walnut")) {
-            m_signature_ask = WalnutCompletionAsk{ key, f.path, text, site.callee_line + 1, site.callee_column + 1 };
+            m_signature_ask = WalnutCompletionAsk{ key, f.path, text, site.callee_line + 1, site.callee_column + 1, angle };
             start_walnut_signature();
         }
-        if (signatures.empty()) signatures = fallback_signatures(f, language, text, site);
+        if (signatures.empty() && !angle) signatures = fallback_signatures(f, language, text, site);
         if (signatures.empty()) {
             clear_signature(f);
             return;
@@ -5073,6 +5081,7 @@ private:
         m_signature_running_key = ask.key;
         std::vector<std::string> command = walnut_complete_command(walnut->path, ask.path, m_ws.settings.get_or("language.walnut", "flags", ""), ask.line, ask.column);
         command.push_back("--signature");
+        if (ask.angle) command.push_back("--template");
         m_walnut_signature.start(ask.path, std::move(command), ask.text);
     }
 
@@ -5086,7 +5095,7 @@ private:
             entry.first = now_seconds();
             entry.second.clear();
             if (result.ok && result.mode == "signature") for (const grove::CompletionItem& item : result.items) entry.second.push_back(item.label);
-            if (!entry.second.empty()) {
+            if (!entry.second.empty() || key.find("|<") != std::string::npos) {
                 if (OpenFile* f = find_file(m_signature_path); f && f->editor && f->path == m_active) {
                     const std::string text = grove::input_string(*f->editor).value_or("");
                     update_signature(*f, text, m_signature_line, m_signature_column);

@@ -249,6 +249,7 @@ const std::vector<SettingDoc>& setting_docs() {
         { "editor", "backspace-to-tab-stop", "Backspace to tab stop", "At a tab stop with a whole level of spaces before it, Backspace deletes the level at once, like deleting a tab. Between tab stops it deletes one space at a time. Turn it off to always delete one space." },
         { "editor", "close-quotes", "Close quotes", "Typing \", ' or ` adds the closing one too (not right after a letter or digit, so don't stays as it is). Typing it again steps over the one that was added, and a selection gets wrapped in quotes." },
         { "editor", "close-brackets", "Close brackets", "Typing (, [ or { adds the closing bracket too. Typing the closing one steps over it, and a selection gets wrapped." },
+        { "editor", "close-angles", "Close angle brackets", "With Close brackets on, typing < right after a name or after template (as in Vector< or template<) adds the > too. It's left alone after a space or a number, so a < b stays a comparison." },
         { "editor", "close-interpolation", "Close ${", "Typing { right after $ adds the }, for ${...} in Walnut text and JavaScript template strings, even with Close brackets off." },
         { "editor", "signature-help", "Parameter hints", "Inside a call's ( or a constructor's {, show the function's overloads with the parameter you're on highlighted. Alt+Up and Alt+Down (or clicking the arrows) flip between overloads, and Escape hides it." },
         { "editor", "close-blocks", "Close blocks on Enter", "Pressing Enter after an opening { adds the closing line for you, based on the language: } end function name in Walnut, }; after a C++ class, and </tag> in Grove markup. Turn it off to only indent." },
@@ -1755,6 +1756,8 @@ void SettingsPage::build_editor(grove::Node& body) {
     bool_control(*row, "editor", "close-blocks");
     row = setting_row(body, "editor", "close-brackets");
     bool_control(*row, "editor", "close-brackets");
+    row = setting_row(body, "editor", "close-angles");
+    bool_control(*row, "editor", "close-angles");
     row = setting_row(body, "editor", "close-quotes");
     bool_control(*row, "editor", "close-quotes");
     row = setting_row(body, "editor", "close-interpolation");

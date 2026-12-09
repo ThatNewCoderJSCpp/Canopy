@@ -600,7 +600,9 @@ std::optional<HoverResult> number_hover(const std::string& tok, bool walnut) {
         }
         if (family == 'i' && floating) return HoverResult{ 0, 0, 0, code(tok) + ": `i` only goes on whole numbers.\n" };
         if (family == 'f' || family == 'd') floating = true;
-        const int steps = l_count - s_count;
+        const bool plain_float = floating && family == 0 && s_count == 0 && l_count == 0;
+        const int steps = plain_float ? -1 : l_count - s_count;
+        if (plain_float) note = "Without a suffix it's a `short float`; going into a wider float, such as a `float` variable, it takes that type and keeps all its digits. Write `f` for a `float`.";
         if (!floating && family != 'i' && s_count == 0 && l_count == 0) {
             type.clear();
         } else {
